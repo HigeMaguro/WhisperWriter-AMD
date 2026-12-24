@@ -12,7 +12,7 @@ Upstream projects:
 Summary of modifications (2026-12-24):
 1. Added lightweight UI internationalization (src/ui/i18n.py, src/ui/locales/ja.json)
    with live Japanese / English switching (appearance.ui_language: auto | ja | en)
-   and Japanese UI font selection on Windows (Yu Gothic UI / Meiryo UI).
+   and Japanese UI font selection on Windows (Meiryo UI / Meiryo / BIZ UDPGothic).
 2. Fixed Windows right-Alt hotkey detection in pynput (mapped Key.alt_gr and Key.alt
    in src/key_listener.py) and suppressed Windows menu-bar focus stealing when using
    a standalone Alt hotkey (unassigned VK 0xE8 menu mask).

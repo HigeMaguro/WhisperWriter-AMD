@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Added
 - Lightweight UI internationalization (`src/ui/i18n.py`, `src/ui/locales/ja.json`) with live
   Japanese / English switching (`appearance.ui_language`: `auto` / `ja` / `en`) and Windows
-  Japanese UI font selection (`Yu Gothic UI` / `Meiryo UI`).
+  Japanese UI font selection (`Meiryo UI` / `Meiryo` / `BIZ UDPGothic` with monospace fallback).
 - Japanese documentation ([README.ja.md](README.ja.md), [INSTALL.ja.md](INSTALL.ja.md)) with
   reciprocal language switcher links in `README.md` and `INSTALL.md`.
 - Double-click Windows startup registration and removal scripts (`register_startup.bat`,

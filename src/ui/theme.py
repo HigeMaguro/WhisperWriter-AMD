@@ -102,25 +102,38 @@ def set_theme(name='dark', accent='orange'):
     _icon_cache.clear()
 
 
-def _pick_family(candidates, fallback):
+def _pick_families(candidates, fallback):
     available = set(QFontDatabase.families())
-    for name in candidates:
-        if name in available:
-            return name
-    return fallback
+    found = [name for name in candidates if name in available]
+    return found or [fallback]
+
+
+def _css_font_stack(families):
+    return ', '.join(f'"{f}"' for f in families)
+
+
+def ui_font_families():
+    if i18n.is_japanese():
+        return _pick_families(['Meiryo UI', 'Meiryo', 'BIZ UDPGothic', 'Noto Sans JP',
+                               'MS UI Gothic', 'Yu Gothic UI', 'Segoe UI'], 'Sans Serif')
+    return _pick_families(['IBM Plex Sans', 'Segoe UI Variable Text', 'Segoe UI', 'SF Pro Text',
+                           'Cantarell', 'Noto Sans'], 'Sans Serif')
 
 
 def ui_font_family():
+    return ui_font_families()[0]
+
+
+def mono_font_families():
     if i18n.is_japanese():
-        return _pick_family(['Yu Gothic UI', 'Meiryo UI', 'BIZ UDPGothic',
-                             'Noto Sans CJK JP', 'Noto Sans JP', 'Segoe UI'], 'Sans Serif')
-    return _pick_family(['IBM Plex Sans', 'Segoe UI Variable Text', 'Segoe UI', 'SF Pro Text',
-                         'Cantarell', 'Noto Sans'], 'Sans Serif')
+        return _pick_families(['Cascadia Mono', 'Consolas', 'BIZ UDGothic', 'Meiryo UI',
+                               'MS Gothic', 'Noto Sans JP'], 'Monospace')
+    return _pick_families(['JetBrains Mono', 'Cascadia Mono', 'Cascadia Code', 'Consolas',
+                           'SF Mono', 'DejaVu Sans Mono'], 'Monospace')
 
 
 def mono_font_family():
-    return _pick_family(['JetBrains Mono', 'Cascadia Mono', 'Cascadia Code', 'Consolas',
-                         'SF Mono', 'DejaVu Sans Mono'], 'Monospace')
+    return mono_font_families()[0]
 
 
 def _chevron_file():
@@ -135,11 +148,11 @@ def _chevron_file():
 
 
 def stylesheet():
-    ui = ui_font_family()
-    mono = mono_font_family()
+    ui = _css_font_stack(ui_font_families())
+    mono = _css_font_stack(mono_font_families())
     chevron = _chevron_file()
     return f'''
-* {{ font-family: "{ui}"; font-size: 13px; color: {TEXT}; outline: 0; }}
+* {{ font-family: {ui}; font-size: 13px; color: {TEXT}; outline: 0; }}
 QMainWindow, QDialog, #Root {{ background: {BG}; }}
 QToolTip {{ background: {SURFACE_2}; color: {TEXT}; border: 1px solid {BORDER_2};
     padding: 6px 8px; border-radius: 6px; }}
@@ -159,20 +172,20 @@ QLabel[role="muted"] {{ color: {MUTED}; }}
 QLabel[role="faint"] {{ color: {FAINT}; font-size: 12px; }}
 QLabel[role="section"] {{ color: {FAINT}; font-size: 11px; font-weight: 600;
     letter-spacing: 1px; }}
-QLabel[role="mono"] {{ font-family: "{mono}"; font-size: 12px; color: {MUTED}; }}
-QLabel[role="value"] {{ font-family: "{mono}"; font-size: 12px; color: {TEXT}; }}
-QLabel[role="info-mono"] {{ font-family: "{mono}"; font-size: 12px; color: {INFOBOX_TEXT}; }}
+QLabel[role="mono"] {{ font-family: {mono}; font-size: 12px; color: {MUTED}; }}
+QLabel[role="value"] {{ font-family: {mono}; font-size: 12px; color: {TEXT}; }}
+QLabel[role="info-mono"] {{ font-family: {mono}; font-size: 12px; color: {INFOBOX_TEXT}; }}
 QLabel[role="body"] {{ color: {TEXT_2}; font-size: 14px; }}
 QLabel[role="chip"] {{ background: {CHIP_BG}; color: {CHIP_TEXT}; border-radius: 6px;
-    padding: 2px 8px; font-family: "{mono}"; font-size: 11px; }}
+    padding: 2px 8px; font-family: {mono}; font-size: 11px; }}
 QLabel[role="chip-info"] {{ background: {INFO_BG}; color: {INFO_TEXT}; border-radius: 6px;
-    padding: 2px 8px; font-family: "{mono}"; font-size: 11px; }}
+    padding: 2px 8px; font-family: {mono}; font-size: 11px; }}
 QLabel[role="status"] {{ background: {INFO_BG}; color: {INFO_TEXT}; border-radius: 15px;
     padding: 5px 12px; font-size: 12px; }}
 QLabel[role="status"][state="starting"] {{ background: {WARN_BG}; color: {WARN_TEXT}; }}
 QLabel[role="status"][state="error"] {{ background: {DANGER_BG}; color: {DANGER}; }}
 QLabel[role="status"][state="recording"] {{ background: {ACCENT_SOFT}; color: {WARM_TEXT}; }}
-QLabel[role="kbd"] {{ font-family: "{mono}"; font-size: 11px; padding: 2px 6px;
+QLabel[role="kbd"] {{ font-family: {mono}; font-size: 11px; padding: 2px 6px;
     border-radius: 4px; border: 1px solid {KBD_BORDER}; background: {KBD_BG}; color: {KBD_TEXT}; }}
 QLabel[role="summary"] {{ background: {SURFACE}; border: 1px solid {BORDER}; border-radius: 10px;
     padding: 10px 12px; color: {TEXT_2}; }}
@@ -215,14 +228,14 @@ QToolButton[role="pill-stop"] {{ background: {HOVER}; border-radius: 16px;
 QLineEdit, QPlainTextEdit, QComboBox, QSpinBox, QDoubleSpinBox {{
     background: {BG}; border: 1px solid {BORDER_2}; border-radius: 8px;
     padding: 0 10px; min-height: 34px; selection-background-color: {SELECTION}; }}
-QPlainTextEdit {{ padding: 8px 10px; font-family: "{mono}"; font-size: 12px;
+QPlainTextEdit {{ padding: 8px 10px; font-family: {mono}; font-size: 12px;
     min-height: 76px; max-height: 76px; }}
 QLineEdit:focus, QPlainTextEdit:focus, QComboBox:focus {{ border-color: {INFO}; }}
 QLineEdit[role="search"] {{ background: {SURFACE}; border-color: {BORDER}; }}
 QLineEdit[role="palette"] {{ background: transparent; border: 0; font-size: 15px;
     min-height: 52px; padding: 0 4px; }}
 QLineEdit[role="title-edit"] {{ font-size: 21px; font-weight: 600; min-height: 36px; }}
-QLineEdit[role="mono"] {{ font-family: "{mono}"; font-size: 12px; }}
+QLineEdit[role="mono"] {{ font-family: {mono}; font-size: 12px; }}
 QComboBox::drop-down {{ border: 0; width: 28px; }}
 QComboBox::down-arrow {{ image: url("{chevron}"); width: 14px; height: 14px; }}
 QComboBox QAbstractItemView {{ background: {SURFACE}; border: 1px solid {BORDER_2};
@@ -263,7 +276,8 @@ QMenu::separator {{ height: 1px; background: {BORDER}; margin: 5px 4px; }}
 def apply_app_theme(app, name='dark', accent='orange'):
     set_theme(name, accent)
     app.setStyle('Fusion')
-    font = QFont(ui_font_family())
+    font = QFont()
+    font.setFamilies(ui_font_families())
     font.setPixelSize(13)
     app.setFont(font)
     app.setStyleSheet(stylesheet())

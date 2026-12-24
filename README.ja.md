@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> | <b>日本語</b>
+  <a href="README.md">English</a> | <b>日本語</b> | <a href="INSTALL.ja.md">インストールガイド（日本語）</a> | <a href="https://github.com/HigeMaguro/WhisperWriter-AMD/releases/latest">Releases（ポータブル版）</a>
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/screenshots/main-window.png" alt="WhisperWriter メインウィンドウ: 左側にセッション一覧、中央に選択セッションの音声入力履歴、右側に Claude Code・エンジンパネル" width="900">
+  <img src="assets/screenshots/ja/main-window.png" alt="WhisperWriter メインウィンドウ: 左側にセッション一覧、中央に選択セッションの音声入力履歴、右側に Claude Code・エンジンパネル" width="900">
 </p>
 
 > **注記:** 本ドキュメントはソースコード（`v2.0.2-amd`）の解析結果に基づき、`README.md` の内容に加えて最新実装（ポート競合の自動回避、初回モデル自動ダウンロード、UI の日本語／英語切替、日本語利用時の注意点など）を反映した日本語版です。
@@ -78,7 +78,7 @@ flowchart LR
 <a id="portable-install"></a>
 ### クイックインストール（ポータブル版）
 
-1. [最新リリース](https://github.com/storm-ace/WhisperWriter-AMD/releases/latest) から `WhisperWriter-AMD-<version>-win64.zip` をダウンロードし、任意のフォルダー（例: `C:\Programs\WhisperWriter`）に展開します。
+1. [最新リリース](https://github.com/HigeMaguro/WhisperWriter-AMD/releases/latest) から `WhisperWriter-AMD-<version>-win64.zip`（例: `WhisperWriter-AMD-2.0.2-amd-ja-win64.zip`）をダウンロードし、任意のフォルダー（例: `C:\Programs\WhisperWriter`）に展開します。
 2. `WhisperWriter.exe` を起動します。初回起動時に `large-v3-turbo` モデル（1.6 GB）が `models` フォルダーへ自動的にダウンロードされ（プログラムフォルダーが読み取り専用の場合は `%APPDATA%\WhisperWriter\models` へ保存）、進捗がトップバーのステータスピルに表示されます。別のモデルを使いたい場合は、`ggml-*.bin` ファイルを `models` フォルダーに配置してください（候補一覧は `models\README.txt` に記載されています）。同梱の Vulkan 版 `whisper-server.exe` とモデルは自動検出され、設定画面のエンジンカードに使用中の GPU 名が表示されます（Vulkan 対応 GPU がない環境では自動的に CPU へフォールバックします）。
 
 設定ファイル（`config.yaml`）および履歴データベース（`sessions.db`）は `%APPDATA%\WhisperWriter` に保存されるため、新しいリリースのプログラムフォルダーへ置き換えても設定や履歴は失われません。**Settings → Claude Code → Add to Claude Code** をクリックすると、同梱の `whisperwriter-mcp.exe` が登録されます。
@@ -102,7 +102,7 @@ flowchart LR
 ### ステップ 1: ソースコードを取得する
 
 ```bash
-git clone https://github.com/storm-ace/WhisperWriter-AMD
+git clone https://github.com/HigeMaguro/WhisperWriter-AMD
 cd WhisperWriter-AMD
 ```
 
@@ -175,7 +175,7 @@ python run.py
 初回起動時は **Settings → Engine & GPU**（設定 → エンジンと GPU）画面が開きます。
 
 <p align="center">
-  <img src="assets/screenshots/settings-engine.png" alt="Settings ページの Engine & GPU 画面。whisper.cpp Vulkan エンジンが選択され、AMD Radeon 8060S で Ready になっている状態" width="820">
+  <img src="assets/screenshots/ja/settings-engine.png" alt="設定ページのエンジンと GPU 画面。whisper.cpp Vulkan エンジンが選択され、AMD Radeon 8060S で準備完了になっている状態" width="820">
 </p>
 
 1. **whisper.cpp · Vulkan** をクリックします（GPU がない場合は *faster-whisper* を選択）。
@@ -194,7 +194,8 @@ python run.py
 | --- | --- |
 | `start.bat` | コンソールウィンドウ付きで WhisperWriter を起動します（ログ確認に便利）。初回起動時は `.venv` 作成と依存パッケージ導入も自動実行します。 |
 | `start_hidden.vbs` | コンソールなしで `.venv\Scripts\pythonw.exe` 経由でバックグラウンド起動します（システムトレイ常駐）。 |
-| `create_shortcut.ps1` | デスクトップとスタートメニューに WhisperWriter アイコン付きショートカットを作成します。`-Autostart` を付けて実行するとログイン時自動起動用ショートカット（`--autostart` 引数付き）も作成され、設定の **Start in tray at login**（`misc.start_minimized`）がオンの場合はトレイ最小化状態で起動します。 |
+| `create_shortcut.ps1` | デスクトップとスタートメニューに WhisperWriter アイコン付きショートカットを作成します（ポータブル版・ソース版両対応）。`-Autostart` を付けて実行するとログイン時自動起動用ショートカット（`--autostart` 引数付き）も作成されます。 |
+| `register_startup.bat` / `unregister_startup.bat` | ダブルクリックで Windows スタートアップへの自動起動登録／解除を行います。設定の **ログイン時はトレイに最小化起動（Start in tray at login）** がオンの場合はトレイ最小化状態で起動します。 |
 
 ウィンドウを閉じてもアプリは終了せず、**システムトレイ**に常駐します。完全に終了する場合はトレイアイコンを右クリックし **Quit (stops GPU servers)** を選んでください（GPU サーバーも同時に停止されます）。起動中に再度アプリを起動すると、二重起動せず既存ウィンドウが前面に表示されます。
 
@@ -208,7 +209,7 @@ NVIDIA / CUDA 環境や `pip` まわりの詳細なトラブル対応につい�
 
 | 録音中（Listening） | 文字起こし中（Transcribing） | 入力完了（Done） |
 | :---: | :---: | :---: |
-| <img src="assets/screenshots/overlay-recording.png" alt="録音中のピル: タイマー、リアルタイム波形、出力先ウィンドウを表示" width="300"> | <img src="assets/screenshots/overlay-transcribing.png" alt="GPU で文字起こし中のピル" width="230"> | <img src="assets/screenshots/overlay-typed.png" alt="入力完了カード: 入力されたテキストと出力先アプリを表示" width="300"> |
+| <img src="assets/screenshots/ja/overlay-recording.png" alt="録音中のピル: タイマー、リアルタイム波形、出力先ウィンドウを表示" width="300"> | <img src="assets/screenshots/ja/overlay-transcribing.png" alt="GPU で文字起こし中のピル" width="230"> | <img src="assets/screenshots/ja/overlay-typed.png" alt="入力完了カード: 入力されたテキストと出力先アプリを表示" width="300"> |
 | 経過時間、リアルタイム波形、使用マイク、出力先ウィンドウを表示。**■** で停止して文字起こし、**✕** で破棄キャンセル。 | GPU 上で音声を文字起こし中。 | 元のウィンドウにテキストが入力されます。多くのアプリでは `Ctrl+Z` で取り消せます。 |
 
 4. 話し終えて少し間を置くと（既定では 1.2 秒の無音）、カーソル位置にテキストが自動入力されます。
@@ -240,7 +241,7 @@ NVIDIA / CUDA 環境や `pip` まわりの詳細なトラブル対応につい�
 ## アプリ画面ガイド
 
 <p align="center">
-  <img src="assets/screenshots/main-window-tour.png" alt="番号付き注釈入りのメインウィンドウ全体像" width="900">
+  <img src="assets/screenshots/ja/main-window-tour.png" alt="番号付き注釈入りのメインウィンドウ全体像" width="900">
 </p>
 
 | # | UI 要素 | 説明 |
@@ -292,7 +293,7 @@ NVIDIA / CUDA 環境や `pip` まわりの詳細なトラブル対応につい�
 内蔵の MCP サーバーを一度登録しておくと、Claude Code が過去の音声入力履歴を検索・閲覧できるようになります。
 
 <p align="center">
-  <img src="assets/screenshots/settings-claude-code.png" alt="Settings ページの Claude Code 設定画面。MCP 登録コマンドと Add to Claude Code ボタンを表示" width="820">
+  <img src="assets/screenshots/ja/settings-claude-code.png" alt="設定ページの Claude Code 設定画面。MCP 登録コマンドと Claude Code に追加ボタンを表示" width="820">
 </p>
 
 1. **Settings → Claude Code** を開きます。
@@ -329,7 +330,7 @@ Claude Code への指示の例:
 
 | サイドバーでの検索 | コマンドパレット（`Ctrl+K`） |
 | :---: | :---: |
-| <img src="assets/screenshots/search.png" alt="サイドバー検索で一致したセッションとスニペットを表示" width="440"> | <img src="assets/screenshots/command-palette.png" alt="コマンドパレットで一致箇所をハイライト表示" width="380"> |
+| <img src="assets/screenshots/ja/search.png" alt="サイドバー検索で一致したセッションとスニペットを表示" width="440"> | <img src="assets/screenshots/ja/command-palette.png" alt="コマンドパレットで一致箇所をハイライト表示" width="380"> |
 
 - すべての音声入力について、後処理後のテキスト、エンジン生出力（`raw_text`）、出力先アプリ名・ウィンドウタイトル、音声長、推論時間、使用エンジン、LLM 補正有無が保存されます。
 - 無操作時間が **30 分**（設定変更可、`0` で自動分割無効）を超えると新しいセッションが自動作成されます。**New session** で手動作成することも、過去セッションを開いて **Continue here** で続きに追記することもできます。
@@ -342,19 +343,19 @@ Claude Code への指示の例:
 ## ライトテーマとダークテーマ
 
 <p align="center">
-  <img src="assets/screenshots/main-window-light.png" alt="ライトテーマの WhisperWriter メインウィンドウ" width="820">
+  <img src="assets/screenshots/ja/main-window-light.png" alt="ライトテーマの WhisperWriter メインウィンドウ" width="820">
 </p>
 
 **設定 → 外観と表示言語（Settings → Appearance）** で、**表示言語（自動 / 日本語 / English）**、ダーク／ライト／Windows 設定追従（**システム**）テーマ、4 色のアクセントカラー（オレンジ / アンバー / ブルー / バイオレット）を切り替えられます。保存すると再起動なしで即座に反映されます（既定の「自動」は Windows の表示言語に従います）。
 
 <p align="center">
-  <img src="assets/screenshots/settings-appearance.png" alt="Appearance 設定画面: Dark/Light/System と 4 色のアクセントカラー" width="820">
+  <img src="assets/screenshots/ja/settings-appearance.png" alt="外観と表示言語設定画面: 表示言語・テーマ・4 色のアクセントカラー" width="820">
 </p>
 
 ## 固有名詞や専門用語の認識精度を高める
 
 <p align="center">
-  <img src="assets/screenshots/settings-correction.png" alt="Settings ページの Correction & vocabulary 画面" width="820">
+  <img src="assets/screenshots/ja/settings-correction.png" alt="設定ページの補正と語彙画面" width="820">
 </p>
 
 負荷の軽い順に 3 つの仕組みを利用できます。
@@ -402,7 +403,7 @@ Claude Code への指示の例:
 | Claude Code に `whisperwriter` ツールが表示されない | MCP 登録後に Claude Code を新しいセッションで起動し直し、`claude mcp list` で登録状況を確認してください。 |
 | アプリを再起動しても何も起きないように見える | 多重起動防止の仕様で、すでに起動中のインスタンスを前面に表示します。システムトレイのアイコンを確認してください。クラッシュしている場合は `%APPDATA%\WhisperWriter\crash.log` を確認してください。 |
 
-このフォーク固有の問題（AMD エンジン、PySide6 UI、セッション履歴、MCP 連携）は [Issue Tracker](https://github.com/storm-ace/WhisperWriter-AMD/issues/new) へ報告してください。
+日本語版フォーク固有の問題は [Issue Tracker](https://github.com/HigeMaguro/WhisperWriter-AMD/issues/new) へ、上流の AMD エンジン／UI に関する問題は [storm-ace/WhisperWriter-AMD](https://github.com/storm-ace/WhisperWriter-AMD/issues) も参照してください。
 
 ## 開発者向け情報
 

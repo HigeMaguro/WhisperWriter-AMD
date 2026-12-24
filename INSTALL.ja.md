@@ -1,6 +1,6 @@
 # インストールガイド — WhisperWriter-AMD（Windows）
 
-[English](INSTALL.md) | **日本語**
+[English](INSTALL.md) | **日本語** | [README（日本語）](README.ja.md) | [ポータブル版 Releases](https://github.com/HigeMaguro/WhisperWriter-AMD/releases/latest)
 
 Windows 環境でのステップバイステップのインストール手順と、構築時に実際に遭遇したトラブルおよびその解決方法をまとめています。
 **AMD GPU エンジン（whisper.cpp + Vulkan）** のビルド・設定手順については、[README.ja.md のステップ 3](README.ja.md#step-3-build-whispercpp) を参照してください。
@@ -22,9 +22,11 @@ Windows 環境でのステップバイステップのインストール手順と
 ### 1. リポジトリをクローンする
 
 ```bash
-git clone https://github.com/storm-ace/WhisperWriter-AMD
+git clone https://github.com/HigeMaguro/WhisperWriter-AMD
 cd WhisperWriter-AMD
 ```
+
+> 日本語 UI・Windows 改善版（本フォーク）を取得します。オリジナル AMD 版は [storm-ace/WhisperWriter-AMD](https://github.com/storm-ace/WhisperWriter-AMD) です。
 
 ### 2. Python 3.11 環境を作成する
 
@@ -112,13 +114,14 @@ python run.py
   ```
 
 - **Windows ログイン時の自動起動:**
-  - **推奨方法:** `-Autostart` オプション付きでスクリプトを実行します（スタートアップフォルダーに `--autostart` 引数付きショートカットが作成され、設定の **Start in tray at login** がオンならトレイ最小化状態で起動します）。
+  - **最も簡単な方法（ダブルクリック）:** リポジトリ直下の [register_startup.bat](register_startup.bat) をダブルクリックするだけで登録できます（解除は [unregister_startup.bat](unregister_startup.bat)）。
+  - **コマンドで実行する場合:** `-Autostart` オプション付きでスクリプトを実行します（スタートアップフォルダーに `--autostart` 引数付きショートカットが作成され、設定の **ログイン時はトレイに最小化起動（Start in tray at login）** がオンならトレイ最小化状態で起動します）。
 
     ```powershell
     powershell -ExecutionPolicy Bypass -File create_shortcut.ps1 -Autostart
     ```
 
-  - **手動設定:** `Win + R` で `shell:startup` を開き、`start_hidden.vbs` のショートカットを配置する方法も使えます。
+  - **手動設定:** `Win + R` で `shell:startup` を開き、`start_hidden.vbs` のショートカットを配置する方法も使えます（※ `start_hidden.vbs` 本体ではなくショートカットを配置してください）。
 
 ## GUI なしでエンジン単体の動作確認を行う
 
