@@ -132,3 +132,7 @@ dmypy.json
 # Configuration files
 config.yaml
 .code-graph/
+
+# Visual Studio IDE & downloaded models
+.vs/
+models/

@@ -21,6 +21,7 @@ from result_thread import Status
 from ui import theme
 from ui.context_panel import ContextPanel
 from ui.formatting import day_group, fmt_duration, fmt_when, hotkey_parts, plural
+from ui.i18n import t
 from ui.palette import CommandPalette
 from ui.session_widgets import EntryWidget, SessionItem, SummaryBox
 from ui.settings_page import SettingsPage
@@ -106,7 +107,7 @@ class MainWindow(QMainWindow):
         lay.addWidget(theme.label('AMD', 'chip'))
         lay.addSpacing(8)
 
-        self.status_label = theme.label('Starting engine…', 'status')
+        self.status_label = theme.label(t('Starting engine…'), 'status')
         self.status_label.setProperty('state', 'starting')
         lay.addWidget(self.status_label)
         self.speed_label = theme.label('', 'mono')
@@ -117,10 +118,10 @@ class MainWindow(QMainWindow):
         self.hotkey_lay = hbox(spacing=5, parent=self.hotkey_box)
         lay.addWidget(self.hotkey_box)
 
-        palette_btn = theme.button('  Ctrl K', None, 'search', 'Search and commands (Ctrl+K)')
+        palette_btn = theme.button('  Ctrl K', None, 'search', t('Search and commands (Ctrl+K)'))
         palette_btn.clicked.connect(self.open_palette)
         lay.addWidget(palette_btn)
-        settings_btn = theme.button('', None, 'settings', 'Settings (Ctrl+,)')
+        settings_btn = theme.button('', None, 'settings', t('Settings (Ctrl+,)'))
         settings_btn.setFixedWidth(40)
         settings_btn.clicked.connect(self.show_settings)
         lay.addWidget(settings_btn)
@@ -146,16 +147,16 @@ class MainWindow(QMainWindow):
         side.setFixedWidth(276)
         lay = vbox((12, 16, 12, 12), 12, side)
 
-        new_btn = theme.button('New session', 'primary', 'plus', 'New session (Ctrl+N)')
+        new_btn = theme.button(t('New session'), 'primary', 'plus', t('New session (Ctrl+N)'))
         new_btn.clicked.connect(self.newSessionRequested)
         lay.addWidget(new_btn)
 
         self.search = QLineEdit()
         self.search.setProperty('role', 'search')
-        self.search.setPlaceholderText('Search all transcripts…')
+        self.search.setPlaceholderText(t('Search all transcripts…'))
         self.search.setClearButtonEnabled(True)
         self.search.addAction(theme.icon('search', theme.FAINT), QLineEdit.ActionPosition.LeadingPosition)
-        self.search.setAccessibleName('Search sessions')
+        self.search.setAccessibleName(t('Search sessions'))
         self.search.textChanged.connect(lambda: self._search_timer.start())
         lay.addWidget(self.search)
 
@@ -227,21 +228,21 @@ class MainWindow(QMainWindow):
         hl.addLayout(titles, 1)
 
         top = Qt.AlignmentFlag.AlignTop
-        self.continue_btn = theme.button('Continue here', None, 'play',
-                                         'Make this the session new dictations go to')
+        self.continue_btn = theme.button(t('Continue here'), None, 'play',
+                                         t('Make this the session new dictations go to'))
         self.continue_btn.clicked.connect(
             lambda: self.viewed_session_id and self.continueSessionRequested.emit(self.viewed_session_id))
         hl.addWidget(self.continue_btn, 0, top)
-        session_btn = theme.button('Send session', None, 'send',
-                                   'Send the whole session to Claude as context')
+        session_btn = theme.button(t('Send session'), None, 'send',
+                                   t('Send the whole session to Claude as context'))
         session_btn.clicked.connect(lambda: self.viewed_session_id and
                                     self.sendToClaudeRequested.emit(self.viewed_session_id))
         hl.addWidget(session_btn, 0, top)
-        last_btn = theme.button('Send last dictation', 'warm', 'send',
-                                'Send only the most recent dictation of this session to Claude')
+        last_btn = theme.button(t('Send last dictation'), 'warm', 'send',
+                                t('Send only the most recent dictation of this session to Claude'))
         last_btn.clicked.connect(self.send_last_dictation)
         hl.addWidget(last_btn, 0, top)
-        more = theme.button('', None, 'more', 'More actions')
+        more = theme.button('', None, 'more', t('More actions'))
         more.setFixedWidth(40)
         more.clicked.connect(lambda: self._session_menu(self.viewed_session_id).exec(
             more.mapToGlobal(more.rect().bottomLeft())))
@@ -256,7 +257,7 @@ class MainWindow(QMainWindow):
         wl.addWidget(dock)
         lay = hbox((14, 12, 14, 12), 16, dock)
 
-        self.record_btn = theme.button('', 'record', None, 'Start dictating into this session')
+        self.record_btn = theme.button('', 'record', None, t('Start dictating into this session'))
         self.record_btn.setIcon(theme.icon('mic', theme.ACCENT_INK))
         self.record_btn.setIconSize(QSize(22, 22))
         self.record_btn.clicked.connect(self.recordClicked)
@@ -266,7 +267,7 @@ class MainWindow(QMainWindow):
         self.dock_wave = Waveform(bars=34)
         mid.addWidget(self.dock_wave)
         info = hbox(spacing=6)
-        self.mic_btn = theme.button('', 'ghost', 'mic', 'Choose the microphone', icon_color=theme.MUTED)
+        self.mic_btn = theme.button('', 'ghost', 'mic', t('Choose the microphone'), icon_color=theme.MUTED)
         self.mic_btn.setFixedHeight(26)
         self.mic_btn.setStyleSheet('QPushButton { padding: 0 8px; font-weight: 400; font-size: 12px; }')
         self.mic_btn.clicked.connect(self._open_mic_menu)
@@ -284,7 +285,7 @@ class MainWindow(QMainWindow):
         self.mode_group = QButtonGroup(self)
         self.mode_group.setExclusive(True)
         for key, text in RECORDING_MODES:
-            b = theme.button(text, 'mode')
+            b = theme.button(t(text), 'mode')
             b.setCheckable(True)
             b.setProperty('mode_key', key)
             self.mode_group.addButton(b)
@@ -304,10 +305,10 @@ class MainWindow(QMainWindow):
         self.session_list.clear()
         if query:
             hits = self.store.search_sessions(query, limit=60)
-            self._add_group_header(f'{len(hits)} MATCHING SESSIONS')
+            self._add_group_header(t('{n} MATCHING SESSIONS', n=len(hits)))
             for h in hits:
                 snippet = (h['snippet'] or '').replace('[', '').replace(']', '')
-                self._add_session_item(h['session_id'], h['session_title'] or 'Untitled session',
+                self._add_session_item(h['session_id'], h['session_title'] or t('Untitled session'),
                                        fmt_when(h['created_at']), snippet=f'“{snippet}”')
         else:
             current = None
@@ -320,10 +321,10 @@ class MainWindow(QMainWindow):
                     current = group
                 parts = [p for p in (s.get('last_app'), plural(s['dictation_count'], 'dictation'),
                                      fmt_when(s['updated_at'])) if p]
-                self._add_session_item(s['id'], s['title'] or 'New session', ' · '.join(parts),
+                self._add_session_item(s['id'], s['title'] or t('New session'), ' · '.join(parts),
                                        active=s['id'] == self.active_session_id)
         n = self.store.stats()['session_count']
-        self.storage_label.setText(f'{plural(n, "session")} · stored locally')
+        self.storage_label.setText(t('{sessions} · stored locally', sessions=plural(n, 'session')))
 
     def _add_group_header(self, text):
         item = QListWidgetItem()
@@ -394,26 +395,30 @@ class MainWindow(QMainWindow):
 
     def _update_header(self, session):
         if not session:
-            self._set_title('No session')
+            self._set_title(t('No session'))
             self.meta_label.setText('')
             self.summary_box.set_summary(None)
         else:
-            self._set_title(session['title'] or 'New session')
+            self._set_title(session['title'] or t('New session'))
             started = time.strftime('%H:%M', time.localtime(session['created_at']))
             day = fmt_when(session['created_at'])
             started = started if day == started else f'{day} {started}'
-            self.meta_label.setText(
-                f"Started {started}  ·  {plural(session['dictation_count'], 'dictation')}  ·  "
-                f"{plural(session['word_count'], 'word')}  ·  {fmt_duration(session['audio_s'])} audio")
+            self.meta_label.setText(t(
+                'Started {started}  ·  {dictations}  ·  {words}  ·  {audio} audio',
+                started=started,
+                dictations=plural(session['dictation_count'], 'dictation'),
+                words=plural(session['word_count'], 'word'),
+                audio=fmt_duration(session['audio_s']),
+            ))
             self.summary_box.set_summary(session.get('summary'))
         is_active = bool(session) and session['id'] == self.active_session_id
         self.continue_btn.setVisible(bool(session) and not is_active)
         if self.entry_count == 0:
             keys = ' + '.join(hotkey_parts(
                 ConfigManager.get_config_value('recording_options', 'activation_key')))
-            self.empty_label.setText(
-                f'No dictations yet.\nPress {keys} in any app and start talking — '
-                'everything you say is saved here.')
+            self.empty_label.setText(t(
+                'No dictations yet.\nPress {keys} in any app and start talking — '
+                'everything you say is saved here.', keys=keys))
             self.empty_label.setVisible(True)
 
     def _set_title(self, title):
@@ -424,7 +429,7 @@ class MainWindow(QMainWindow):
         width = max(120, self.title_stack.width())
         self.title_label.setText(self.title_label.fontMetrics().elidedText(
             self.full_title, Qt.TextElideMode.ElideRight, width))
-        self.title_label.setToolTip(f'{self.full_title} (double-click to rename)')
+        self.title_label.setToolTip(t('{title} (double-click to rename)', title=self.full_title))
 
     def _scroll_to_bottom(self):
         bar = self.scroll.verticalScrollBar()
@@ -441,24 +446,24 @@ class MainWindow(QMainWindow):
         if not session_id:
             return menu
         busy = session_id in self.summarizing
-        menu.addAction(theme.icon('edit', theme.MUTED), 'Rename',
+        menu.addAction(theme.icon('edit', theme.MUTED), t('Rename'),
                        lambda: (self.show_session(session_id), self._start_rename()))
         summary = menu.addAction(theme.icon('sparkle', theme.MUTED),
-                                 'Summarising…' if busy else 'Summarise with local LLM',
+                                 t('Summarising…') if busy else t('Summarise with local LLM'),
                                  lambda: self.request_summary(session_id))
         summary.setEnabled(not busy)
-        menu.addAction(theme.icon('send', theme.MUTED), 'Send session to Claude',
+        menu.addAction(theme.icon('send', theme.MUTED), t('Send session to Claude'),
                        lambda: self.sendToClaudeRequested.emit(session_id))
-        menu.addAction(theme.icon('send', theme.MUTED), 'Send last dictation to Claude',
+        menu.addAction(theme.icon('send', theme.MUTED), t('Send last dictation to Claude'),
                        lambda: self.send_last_dictation(session_id))
-        menu.addAction(theme.icon('copy', theme.MUTED), 'Copy as context',
+        menu.addAction(theme.icon('copy', theme.MUTED), t('Copy as context'),
                        lambda: self.copy_session(True, session_id))
-        menu.addAction(theme.icon('copy', theme.MUTED), 'Copy as Markdown',
+        menu.addAction(theme.icon('copy', theme.MUTED), t('Copy as Markdown'),
                        lambda: self.copy_session(False, session_id))
-        menu.addAction(theme.icon('download', theme.MUTED), 'Export Markdown…',
+        menu.addAction(theme.icon('download', theme.MUTED), t('Export Markdown…'),
                        lambda: self.export_session(session_id))
         menu.addSeparator()
-        menu.addAction(theme.icon('trash', theme.DANGER), 'Delete session',
+        menu.addAction(theme.icon('trash', theme.DANGER), t('Delete session'),
                        lambda: self.delete_session(session_id))
         return menu
 
@@ -473,14 +478,14 @@ class MainWindow(QMainWindow):
         if not sid or sid in self.summarizing:
             return
         self.summarizing.add(sid)
-        self.show_toast('Summarising with the local LLM…')
+        self.show_toast(t('Summarising with the local LLM…'))
         self.summarizeRequested.emit(sid)
 
     def send_last_dictation(self, session_id=None):
         sid = session_id or self.viewed_session_id
         last = self.store.dictations(sid, limit=1) if sid else []
         if not last:
-            self.show_toast('This session has no dictations yet')
+            self.show_toast(t('This session has no dictations yet'))
             return
         self.sendTextToClaudeRequested.emit(last[-1]['text'])
 
@@ -489,29 +494,34 @@ class MainWindow(QMainWindow):
         if not sid:
             return
         QGuiApplication.clipboard().setText(self.store.session_markdown(sid, for_claude=for_claude))
-        self.show_toast('Copied — paste it into your prompt' if for_claude
-                        else 'Session copied as Markdown')
+        self.show_toast(t('Copied — paste it into your prompt') if for_claude
+                        else t('Session copied as Markdown'))
 
     def export_session(self, session_id):
         session = self.store.get_session(session_id)
         name = ''.join(c if c.isalnum() or c in ' -_' else '' for c in (session['title'] or 'session'))
-        path, _ = QFileDialog.getSaveFileName(self, 'Export session',
+        path, _ = QFileDialog.getSaveFileName(self, t('Export session'),
                                               os.path.join(os.path.expanduser('~'), f'{name.strip()}.md'),
                                               'Markdown (*.md)')
         if path:
             with open(path, 'w', encoding='utf-8') as f:
                 f.write(self.store.session_markdown(session_id))
-            self.show_toast(f'Exported to {os.path.basename(path)}')
+            self.show_toast(t('Exported to {name}', name=os.path.basename(path)))
 
     def delete_session(self, session_id):
         session = self.store.get_session(session_id)
         if not session:
             return
-        answer = QMessageBox.question(
-            self, 'Delete session?',
-            f"Delete “{session['title'] or 'New session'}” and its {session['dictation_count']} "
-            'dictations? This cannot be undone.')
-        if answer != QMessageBox.StandardButton.Yes:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle(t('Delete session?'))
+        box.setText(t('Delete “{title}” and its {count} dictations? This cannot be undone.',
+                      title=session['title'] or t('New session'),
+                      count=session['dictation_count']))
+        delete_btn = box.addButton(t('Delete'), QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton(t('Cancel'), QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is not delete_btn:
             return
         self.store.delete_session(session_id)
         if session_id == self.active_session_id:
@@ -528,7 +538,7 @@ class MainWindow(QMainWindow):
 
     def _copy_text(self, text):
         QGuiApplication.clipboard().setText(text)
-        self.show_toast('Copied')
+        self.show_toast(t('Copied'))
 
     def _start_rename(self):
         if not self.viewed_session_id:
@@ -562,13 +572,13 @@ class MainWindow(QMainWindow):
         recording = status == Status.RECORDING
         self.record_btn.setProperty('recording', 'true' if recording else 'false')
         self.record_btn.setIcon(theme.icon('stop' if recording else 'mic', theme.ACCENT_INK))
-        self.record_btn.setToolTip('Stop' if recording else 'Start dictating into this session')
+        self.record_btn.setToolTip(t('Stop') if recording else t('Start dictating into this session'))
         theme.restyle(self.record_btn)
         self.dock_wave.active = recording
         if not recording:
             self.dock_wave.reset()
         if status in (Status.RECORDING, Status.TRANSCRIBING):
-            self.status_label.setText('Listening…' if recording else 'Transcribing…')
+            self.status_label.setText(t('Listening…') if recording else t('Transcribing…'))
             self.status_label.setProperty('state', 'recording')
             theme.restyle(self.status_label)
         elif self.engine_status:
@@ -583,10 +593,12 @@ class MainWindow(QMainWindow):
 
     def _update_dock_label(self):
         value = ConfigManager.get_config_value('recording_options', 'sound_device')
-        short = audio_devices.short_name(value) + ('' if value else ' (default)')
+        short = audio_devices.short_name(value) + ('' if value else t(' (default)'))
         self.mic_btn.setText(f' {short}  ▾')
-        self.mic_btn.setToolTip(f'Microphone: {audio_devices.describe(value)}. Click to choose another one.')
-        text = f'Last typed into {self.last_target}' if self.last_target else 'Record button → this session only'
+        self.mic_btn.setToolTip(t('Microphone: {desc}. Click to choose another one.',
+                                  desc=audio_devices.describe(value)))
+        text = (t('Last typed into {target}', target=self.last_target) if self.last_target
+                else t('Record button → this session only'))
         self.dock_label.setText(f'·  {text}')
 
     def _open_mic_menu(self):
@@ -596,7 +608,7 @@ class MainWindow(QMainWindow):
         current_index = audio_devices.resolve(current)
         menu = QMenu(self)
         default = audio_devices.default_input()
-        choices = [(f'Windows default ({default.label})' if default else 'Windows default', None)]
+        choices = [(t('Windows default ({label})', label=default.label) if default else t('Windows default'), None)]
         choices += [(dev.label, dev.value) for dev in audio_devices.list_inputs()]
         for text, value in choices:
             action = menu.addAction(text)
@@ -611,7 +623,7 @@ class MainWindow(QMainWindow):
     def refresh_stats(self):
         stats = self.store.stats()
         lat, dur = stats['avg_latency'], stats['avg_duration']
-        speed = f'{dur / lat:.0f}× realtime' if lat and dur else ''
+        speed = t('{speed}× realtime', speed=f'{dur / lat:.0f}') if lat and dur else ''
         self.context_panel.set_speed(lat, speed)
         self.speed_label.setText(speed)
 
@@ -622,7 +634,7 @@ class MainWindow(QMainWindow):
             w = self.hotkey_lay.takeAt(0).widget()
             if w:
                 w.deleteLater()
-        self.hotkey_lay.addWidget(theme.label('Dictate', 'faint'))
+        self.hotkey_lay.addWidget(theme.label(t('Dictate'), 'faint'))
         for part in hotkey_parts(rec.get('activation_key')):
             k = theme.label(part, 'kbd')
             k.setFixedHeight(22)
@@ -664,7 +676,7 @@ class MainWindow(QMainWindow):
     def open_palette(self):
         self.bring_to_front()
         sid = lambda: self.viewed_session_id   # noqa: E731
-        actions = [
+        raw_actions = [
             ('New session', 'plus', 'Ctrl N', self.newSessionRequested.emit),
             ('Send last dictation to Claude', 'send', '', self.send_last_dictation),
             ('Send whole session to Claude', 'send', '',
@@ -680,6 +692,7 @@ class MainWindow(QMainWindow):
             ('Edit project vocabulary', 'sparkle', '', lambda: self.show_settings('correction')),
             ('Change theme', 'palette', '', lambda: self.show_settings('appearance')),
         ]
+        actions = [(t(title), icon_name, hint, fn, title) for title, icon_name, hint, fn in raw_actions]
         self.palette = CommandPalette(self, self.store, actions, self.show_session)
         self.palette.open_centered()
 

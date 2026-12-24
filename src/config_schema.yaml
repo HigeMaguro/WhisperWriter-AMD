@@ -176,7 +176,7 @@ post_processing:
     type: bool
     description: "Set to true to convert the transcribed text to lowercase."
   input_method:
-    value: pynput
+    value: clipboard
     type: str
     description: "The method to use for inserting text. 'clipboard' pastes via Ctrl+V (instant, no dropped characters); the others type character-by-character."
     options:
@@ -328,3 +328,11 @@ appearance:
       - amber
       - blue
       - violet
+  ui_language:
+    value: auto
+    type: str
+    description: "Interface language. 'auto' follows your Windows language (Japanese or English)."
+    options:
+      - auto
+      - ja
+      - en

@@ -7,7 +7,8 @@ from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtWidgets import (QDialog, QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QListWidgetItem, QVBoxLayout, QWidget)
 
-from ui import theme
+from ui import i18n, theme
+from ui.i18n import t
 
 
 class _Row(QWidget):
@@ -71,8 +72,8 @@ class CommandPalette(QDialog):
         top.addWidget(ic)
         self.input = QLineEdit()
         self.input.setProperty('role', 'palette')
-        self.input.setPlaceholderText('Search sessions or type a command…')
-        self.input.setAccessibleName('Search commands and sessions')
+        self.input.setPlaceholderText(t('Search sessions or type a command…'))
+        self.input.setAccessibleName(t('Search commands and sessions'))
         self.input.textChanged.connect(self.refresh)
         self.input.installEventFilter(self)
         top.addWidget(self.input, 1)
@@ -97,7 +98,7 @@ class CommandPalette(QDialog):
         foot.setContentsMargins(16, 8, 16, 10)
         foot.setSpacing(16)
         for text in ('↑ ↓ navigate', 'Enter open', 'Esc close'):
-            foot.addWidget(theme.label(text, 'faint'))
+            foot.addWidget(theme.label(t(text), 'faint'))
         foot.addStretch(1)
         lay.addLayout(foot)
 
@@ -136,24 +137,28 @@ class CommandPalette(QDialog):
         if query:
             hits = self.store.search_sessions(query, limit=6)
             if hits:
-                self._header(f'SESSIONS · {len(hits)} MATCH{"ES" if len(hits) != 1 else ""}')
+                header_key = 'SESSIONS · {n} MATCH' if len(hits) == 1 else 'SESSIONS · {n} MATCHES'
+                self._header(t(header_key, n=len(hits)))
                 for h in hits:
-                    when = time.strftime('%b %d', time.localtime(h['created_at']))
-                    row = _Row('list', h['session_title'] or 'Untitled session',
+                    when = time.strftime('%m/%d' if i18n.is_japanese() else '%b %d',
+                                         time.localtime(h['created_at']))
+                    row = _Row('list', h['session_title'] or t('Untitled session'),
                                f'“{_highlight(h["snippet"])}”', when, accent=True)
                     item = self._row(row, ('session', h['session_id']))
                     first = first or item
 
         q = query.lower()
-        matches = [a for a in self.actions if not q or q in a[0].lower()]
+        matches = [a for a in self.actions
+                   if not q or q in a[0].lower() or (len(a) > 4 and q in a[4].lower())]
         if matches:
-            self._header('ACTIONS')
-            for title, icon_name, hint, fn in matches:
+            self._header(t('ACTIONS'))
+            for a in matches:
+                title, icon_name, hint, fn = a[:4]
                 item = self._row(_Row(icon_name, title, hint=hint), ('action', fn))
                 first = first or item
 
         if self.list.count() == 0:
-            self._header('NO RESULTS')
+            self._header(t('NO RESULTS'))
         if first:
             self.list.setCurrentItem(first)
 

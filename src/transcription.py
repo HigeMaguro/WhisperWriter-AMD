@@ -9,6 +9,7 @@ import requests
 import soundfile as sf
 
 import whispercpp_server
+from ui.i18n import t
 from utils import ConfigManager
 
 
@@ -203,10 +204,10 @@ def summarize_with_llm(transcript):
     try:
         summary = _llm_chat(opts, SUMMARY_SYSTEM_PROMPT, transcript, max_tokens=400, timeout=90)
     except requests.ConnectionError:
-        raise RuntimeError('No local LLM server is running. Set up llama.cpp under '
-                           'Settings > Correction & vocabulary and enable LLM correction.')
+        raise RuntimeError(t('No local LLM server is running. Set up llama.cpp under '
+                             'Settings > Correction & vocabulary and enable LLM correction.'))
     if not summary:
-        raise RuntimeError('The LLM returned an empty summary.')
+        raise RuntimeError(t('The LLM returned an empty summary.'))
     return summary
 
 

@@ -1,3 +1,5 @@
+import ctypes
+import os
 from abc import ABC, abstractmethod
 from enum import Enum, auto
 from typing import Callable, Set
@@ -421,9 +423,33 @@ class KeyListener:
 
             if not was_active and is_active:
                 self.suppress_enter = suppress
+                self._mask_alt_menu(chord)
                 self._trigger_callbacks("on_activate")
             elif was_active and not is_active:
                 self._trigger_callbacks("on_deactivate")
+
+    @staticmethod
+    def _mask_alt_menu(chord):
+        """Suppress Windows menu-bar focus steal when a standalone Alt key is used as hotkey.
+
+        Windows activates the foreground window's menu bar on Alt release only if no other
+        key occurred while Alt was held. Tapping the unassigned virtual key 0xE8 (same
+        technique as AutoHotkey's #MenuMaskKey) prevents menu activation without side effects.
+        """
+        if os.name != 'nt' or len(chord.keys) != 1:
+            return
+        only = next(iter(chord.keys))
+        alt_keys = {KeyCode.ALT_LEFT, KeyCode.ALT_RIGHT}
+        is_alt = (only in alt_keys) or (isinstance(only, frozenset) and bool(only & alt_keys))
+        if not is_alt:
+            return
+        try:
+            user32 = ctypes.windll.user32
+            VK_MASK, KEYEVENTF_KEYUP = 0xE8, 0x2
+            user32.keybd_event(VK_MASK, 0, 0, 0)
+            user32.keybd_event(VK_MASK, 0, KEYEVENTF_KEYUP, 0)
+        except Exception:
+            pass
 
     def add_callback(self, event: str, callback: Callable):
         """Add a callback function for a specific event."""
@@ -856,6 +882,9 @@ class PynputBackend(InputBackend):
             self.keyboard.Key.shift_r: KeyCode.SHIFT_RIGHT,
             self.keyboard.Key.alt_l: KeyCode.ALT_LEFT,
             self.keyboard.Key.alt_r: KeyCode.ALT_RIGHT,
+            # On Windows pynput maps VK_RMENU (165, right Alt) to Key.alt_gr instead of Key.alt_r.
+            **({self.keyboard.Key.alt_gr: KeyCode.ALT_RIGHT} if hasattr(self.keyboard.Key, 'alt_gr') else {}),
+            **({self.keyboard.Key.alt: KeyCode.ALT_LEFT} if hasattr(self.keyboard.Key, 'alt') else {}),
             self.keyboard.Key.cmd_l: KeyCode.META_LEFT,
             self.keyboard.Key.cmd_r: KeyCode.META_RIGHT,
 

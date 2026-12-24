@@ -20,7 +20,8 @@ from llamacpp_server import SERVER_KEYS as LLM_SERVER_KEYS
 from recording import DictationController
 from sessions import SessionStore, app_data_dir
 from transcription import summarize_with_llm
-from ui import theme
+from ui import i18n, theme
+from ui.i18n import t
 from ui.main_window import MainWindow
 from ui.overlay import RecorderOverlay
 from utils import APP_ROOT, IS_FROZEN, ConfigManager
@@ -109,6 +110,7 @@ class WhisperWriterApp(QObject):
         if first_run and IS_FROZEN and os.path.isfile(BUNDLED_SERVER):
             # The release build ships whisper.cpp (Vulkan, with CPU fallback): use it.
             ConfigManager.set_config_value('whispercpp', 'model_options', 'engine')
+        i18n.set_language(ConfigManager.get_config_value('appearance', 'ui_language') or 'auto')
         self._apply_theme()
 
         self.store = SessionStore(ConfigManager.get_config_value('sessions', 'db_path') or None)
@@ -138,7 +140,7 @@ class WhisperWriterApp(QObject):
         if first_run:
             self.main_window.show()
             self.main_window.show_settings('engine')
-            self.main_window.show_toast('Welcome! Pick your engine and hit Save & apply.', 6000)
+            self.main_window.show_toast(t('Welcome! Pick your engine and hit Save & apply.'), 6000)
         elif '--autostart' in sys.argv and ConfigManager.get_config_value('misc', 'start_minimized'):
             print('WhisperWriter is running in the system tray.')
         else:
@@ -194,13 +196,16 @@ class WhisperWriterApp(QObject):
             old.deleteLater()
 
     def _rebuild_ui(self):
+        i18n.set_language(ConfigManager.get_config_value('appearance', 'ui_language') or 'auto')
         self._apply_theme()
         self.dictation.levelChanged.disconnect(self.overlay.push_level)
         self.overlay.deleteLater()
         self.overlay = self._build_overlay()
         self.dictation.overlay = self.overlay
         self._build_window()
+        self._build_tray_menu()
         self.tray_icon.setIcon(theme.app_icon())
+        self.engine.refresh_status()
 
     # ================================================================ lifecycle
     def _claim_single_instance(self):
@@ -244,22 +249,26 @@ class WhisperWriterApp(QObject):
     # ================================================================ tray
     def create_tray_icon(self):
         self.tray_icon = QSystemTrayIcon(theme.app_icon(), self.app)
-        menu = QMenu()
-        self.tray_status = QAction('Starting…', self.app)
-        self.tray_status.setEnabled(False)
-        menu.addAction(self.tray_status)
-        menu.addSeparator()
-        menu.addAction('Open WhisperWriter', lambda: self.main_window.bring_to_front())
-        menu.addAction('New session', self.new_session)
-        menu.addAction('Search…', lambda: self.main_window.open_palette())
-        menu.addAction('Settings', lambda: self.main_window.show_settings())
-        menu.addSeparator()
-        menu.addAction('Quit (stops GPU servers)', self.exit_app)
-        self.tray_menu = menu
-        self.tray_icon.setContextMenu(menu)
+        self._build_tray_menu()
         self.tray_icon.activated.connect(self._on_tray_activated)
         self.tray_icon.setToolTip('WhisperWriter')
         self.tray_icon.show()
+
+    def _build_tray_menu(self):
+        menu = QMenu()
+        status_text = self.engine.status.title if self.engine else t('Starting…')
+        self.tray_status = QAction(status_text, self.app)
+        self.tray_status.setEnabled(False)
+        menu.addAction(self.tray_status)
+        menu.addSeparator()
+        menu.addAction(t('Open WhisperWriter'), lambda: self.main_window.bring_to_front())
+        menu.addAction(t('New session'), self.new_session)
+        menu.addAction(t('Search…'), lambda: self.main_window.open_palette())
+        menu.addAction(t('Settings'), lambda: self.main_window.show_settings())
+        menu.addSeparator()
+        menu.addAction(t('Quit (stops GPU servers)'), self.exit_app)
+        self.tray_menu = menu
+        self.tray_icon.setContextMenu(menu)
 
     def _on_tray_activated(self, reason):
         if reason == QSystemTrayIcon.ActivationReason.Trigger:
@@ -317,7 +326,7 @@ class WhisperWriterApp(QObject):
             self._rebuild_ui()
         else:
             self.main_window.refresh_config_views()
-        self.main_window.show_toast('Settings saved and applied')
+        self.main_window.show_toast(t('Settings saved and applied'))
 
     def setup_mcp(self):
         db = ConfigManager.get_config_value('sessions', 'db_path')
@@ -326,7 +335,7 @@ class WhisperWriterApp(QObject):
     def _on_mcp_registered(self, result, error):
         ok, message = result if result else (False, str(error))
         self.main_window.refresh_mcp(claude_integration.is_registered(), message)
-        self.main_window.show_toast(message if ok else 'Could not register — see Settings → Claude Code')
+        self.main_window.show_toast(message if ok else t('Could not register — see Settings → Claude Code'))
 
     # ================================================================ sessions
     @staticmethod
@@ -382,12 +391,12 @@ class WhisperWriterApp(QObject):
         if error:
             session = self.store.get_session(session_id)
             self.main_window.set_summary(session_id, session and session.get('summary'))
-            self.main_window.show_toast(f'Summary failed: {error}', 6000)
+            self.main_window.show_toast(t('Summary failed: {error}', error=error), 6000)
             return
         self.store.set_summary(session_id, summary)
         self.main_window.set_summary(session_id, summary)
         self.main_window.refresh_sessions()
-        self.main_window.show_toast('Summary saved to the session')
+        self.main_window.show_toast(t('Summary saved to the session'))
 
     def send_session_to_claude(self, session_id):
         """Whole session (with its summary) as a <dictation-session> context block."""
@@ -401,17 +410,24 @@ class WhisperWriterApp(QObject):
         target = find_claude_code_window()
         if target is None or not focus_window(target.hwnd):
             QGuiApplication.clipboard().setText(text)
-            self.main_window.show_toast(f'No Claude window found — the {what} is on your '
-                                        'clipboard, paste it with Ctrl+V', 5000)
+            msg = (t('No Claude window found — the session is on your clipboard, paste it with Ctrl+V')
+                   if what == 'session' else
+                   t('No Claude window found — the dictation is on your clipboard, paste it with Ctrl+V'))
+            self.main_window.show_toast(msg, 5000)
             return
         self.input_simulator.paste(text)
         if ConfigManager.get_config_value('claude_code', 'submit_on_send'):
             time.sleep(0.2)   # let the paste land before submitting
             self.input_simulator.press_enter()
-            self.main_window.show_toast(f'Sent the {what} to {target.label}', 3000)
+            msg = (t('Sent the session to {target}', target=target.label)
+                   if what == 'session' else
+                   t('Sent the dictation to {target}', target=target.label))
+            self.main_window.show_toast(msg, 3000)
         else:
-            self.main_window.show_toast(f'Pasted the {what} into {target.label} — '
-                                        'add your question and press Enter', 4000)
+            msg = (t('Pasted the session into {target} — add your question and press Enter', target=target.label)
+                   if what == 'session' else
+                   t('Pasted the dictation into {target} — add your question and press Enter', target=target.label))
+            self.main_window.show_toast(msg, 4000)
 
 
 def main():

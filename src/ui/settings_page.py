@@ -20,6 +20,7 @@ from llamacpp_server import SERVER_KEYS as LLM_SERVER_KEYS
 from sessions import default_db_path
 from transcription import EngineKind
 from ui import theme
+from ui.i18n import t, t_option, t_schema
 from ui.widgets import Toggle, hbox, vbox
 from utils import ConfigManager
 
@@ -46,6 +47,7 @@ LABELS = {
     'backtick_filenames': 'Wrap file names in backticks', 'submit_on_send': 'Send buttons submit right away',
     'min_speech_duration': 'Minimum speech (ms)', 'vad_aggressiveness': 'Noise rejection (0–3)',
     'filter_hallucinations': 'Filter Whisper hallucinations', 'theme': 'Theme', 'accent': 'Accent colour',
+    'ui_language': 'Display language',
 }
 
 MULTILINE = {'vocabulary', 'initial_prompt', 'word_replacements', 'system_prompt'}
@@ -93,7 +95,7 @@ SECTIONS = [
      'Every dictation is stored locally in SQLite. Nothing leaves your machine.',
      [('sessions', k) for k in ('enabled', 'new_session_after_minutes', 'db_path')]),
     ('appearance', 'Appearance', 'palette', 'Theme and accent colour. Applied as soon as you save.',
-     [('appearance', 'theme'), ('appearance', 'accent')]),
+     [('appearance', 'ui_language'), ('appearance', 'theme'), ('appearance', 'accent')]),
 ]
 
 
@@ -109,14 +111,15 @@ class ChoiceButtons(QWidget):
 
     changed = Signal()
 
-    def __init__(self, options, swatches=None):
+    def __init__(self, options, swatches=None, labels=None):
         super().__init__()
         lay = hbox(spacing=8, parent=self)
         self.group = QButtonGroup(self)
         self.group.setExclusive(True)
         self.buttons = {}
         for option in options:
-            b = QPushButton(option.capitalize())
+            text = labels.get(option, option.capitalize()) if labels else option.capitalize()
+            b = QPushButton(text)
             b.setProperty('role', 'swatch')
             b.setCheckable(True)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -196,13 +199,13 @@ class SettingsPage(QWidget):
         nav.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         nav.setFixedWidth(236)
         lay = vbox((12, 16, 12, 16), 2, nav)
-        back = theme.button('Back to sessions', 'nav', 'back')
+        back = theme.button(t('Back to sessions'), 'nav', 'back')
         back.clicked.connect(self.request_close)
         lay.addWidget(back)
         lay.addSpacing(12)
         group = QButtonGroup(self)
         for key, title, icon_name, _, _ in SECTIONS:
-            b = theme.button(title.replace('&', '&&'), 'nav', icon_name)
+            b = theme.button(t(title).replace('&', '&&'), 'nav', icon_name)
             b.setCheckable(True)
             b.clicked.connect(lambda _=False, k=key: self.scroll_to(k))
             group.addButton(b)
@@ -218,10 +221,10 @@ class SettingsPage(QWidget):
         lay = hbox((36, 10, 24, 10), 8, bar)
         self.save_hint = theme.label('', 'faint')
         lay.addWidget(self.save_hint, 1)
-        self.discard_btn = theme.button('Discard')
+        self.discard_btn = theme.button(t('Discard'))
         self.discard_btn.clicked.connect(self.load_from_config)
         lay.addWidget(self.discard_btn)
-        self.save_btn = theme.button('Save && apply', 'primary', 'check')
+        self.save_btn = theme.button(t('Save && apply'), 'primary', 'check')
         self.save_btn.clicked.connect(self.save)
         lay.addWidget(self.save_btn)
         return bar
@@ -229,8 +232,8 @@ class SettingsPage(QWidget):
     def _build_section(self, key, title, _icon, intro, fields):
         wrap = QWidget()
         lay = vbox((0, 8, 0, 0), 12, wrap)
-        lay.addWidget(theme.label(title, 'h1'))
-        lay.addWidget(theme.label(intro, 'muted', wrap=True))
+        lay.addWidget(theme.label(t(title), 'h1'))
+        lay.addWidget(theme.label(t(intro), 'muted', wrap=True))
 
         card = QFrame()
         card.setObjectName('Card')
@@ -245,7 +248,7 @@ class SettingsPage(QWidget):
         for spec in fields:
             if spec[0].startswith('#'):
                 group = spec[0][1:]
-                sub = theme.label(spec[1], 'h2')
+                sub = theme.label(t(spec[1]), 'h2')
                 sub.setContentsMargins(0, 8, 0, 0)
                 cl.addWidget(sub)
                 self.group_rows.get(group, []).append(sub)
@@ -257,7 +260,7 @@ class SettingsPage(QWidget):
             self.group_rows.get(group, []).append(row)
 
         if key == 'sessions':
-            open_btn = theme.button('Open data folder', None, 'folder')
+            open_btn = theme.button(t('Open data folder'), None, 'folder')
             open_btn.clicked.connect(self._open_data_folder)
             row = hbox()
             row.addWidget(open_btn)
@@ -273,17 +276,17 @@ class SettingsPage(QWidget):
         lay = hbox(spacing=12, parent=w)
         self.engine_group = QButtonGroup(self)
         for kind, title, desc in [
-            (EngineKind.WHISPERCPP, 'whisper.cpp · Vulkan',
-             'GPU on AMD, Intel and NVIDIA. Model stays loaded. Recommended for AMD.'),
-            (EngineKind.FASTER_WHISPER, 'faster-whisper',
-             'CPU (or CUDA on NVIDIA). Works out of the box, no extra build needed.'),
+            (EngineKind.WHISPERCPP, t('whisper.cpp · Vulkan'),
+             t('GPU on AMD, Intel and NVIDIA. Model stays loaded. Recommended for AMD.')),
+            (EngineKind.FASTER_WHISPER, t('faster-whisper'),
+             t('CPU (or CUDA on NVIDIA). Works out of the box, no extra build needed.')),
         ]:
             b = QPushButton()
             b.setProperty('role', 'engine')
             bl = vbox((14, 12, 14, 12), 4, b)
-            t = theme.label(title, 'h2')
-            d = theme.label(desc, 'faint', wrap=True)
-            for lbl in (t, d):
+            title_lbl = theme.label(title, 'h2')
+            desc_lbl = theme.label(desc, 'faint', wrap=True)
+            for lbl in (title_lbl, desc_lbl):
                 lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
                 bl.addWidget(lbl)
             b.setMinimumHeight(80)
@@ -303,9 +306,9 @@ class SettingsPage(QWidget):
         top = hbox(spacing=10)
         self.engine_dot = theme.dot(theme.INFO)
         top.addWidget(self.engine_dot)
-        self.engine_info = theme.label('Engine starting…', 'strong')
+        self.engine_info = theme.label(t('Engine starting…'), 'strong')
         top.addWidget(self.engine_info, 1)
-        restart = theme.button('Restart engine')
+        restart = theme.button(t('Restart engine'))
         restart.setFixedHeight(30)
         restart.clicked.connect(self.restartEngineRequested)
         top.addWidget(restart)
@@ -321,17 +324,17 @@ class SettingsPage(QWidget):
         self.mcp_state = theme.label(role='strong')
         lay.addWidget(self.mcp_state)
         lay.addWidget(theme.label(
-            'The MCP server gives Claude Code read-only tools to search and read your dictation '
-            'history, so it can recover context you dictated earlier.', 'faint', wrap=True))
+            t('The MCP server gives Claude Code read-only tools to search and read your dictation '
+              'history, so it can recover context you dictated earlier.'), 'faint', wrap=True))
         self.mcp_cmd = QLineEdit()
         self.mcp_cmd.setReadOnly(True)
         self.mcp_cmd.setProperty('role', 'mono')
         lay.addWidget(self.mcp_cmd)
         row = hbox(spacing=8)
-        copy = theme.button('Copy command', None, 'copy')
+        copy = theme.button(t('Copy command'), None, 'copy')
         copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(self.mcp_cmd.text()))
         row.addWidget(copy)
-        self.mcp_add_btn = theme.button('Add to Claude Code', 'warm', 'terminal')
+        self.mcp_add_btn = theme.button(t('Add to Claude Code'), 'warm', 'terminal')
         self.mcp_add_btn.clicked.connect(self._on_mcp_add)
         row.addWidget(self.mcp_add_btn)
         row.addStretch(1)
@@ -352,10 +355,11 @@ class SettingsPage(QWidget):
         lay = vbox(spacing=8, parent=row) if multiline else hbox(spacing=16, parent=row)
 
         text = vbox(spacing=3)
-        title = theme.label(LABELS.get(name, name.replace('_', ' ').capitalize()), 'strong')
+        raw_title = LABELS.get(name, name.replace('_', ' ').capitalize())
+        title = theme.label(t(raw_title), 'strong')
         text.addWidget(title)
         if meta.get('description'):
-            text.addWidget(theme.label(meta['description'], 'faint', wrap=True))
+            text.addWidget(theme.label(t_schema(keys, meta['description']), 'faint', wrap=True))
         lay.addLayout(text, 1)
 
         widget, container = self._make_input(keys, meta)
@@ -366,12 +370,22 @@ class SettingsPage(QWidget):
 
     def _make_input(self, keys, meta):
         name, kind = keys[-1], meta.get('type')
+        if keys == ('appearance', 'ui_language'):
+            labels = {'auto': t_option('ui_language', 'auto') if t_option('ui_language', 'auto') != 'auto' else 'Auto',
+                      'ja': '日本語', 'en': 'English'}
+            w = ChoiceButtons(meta['options'], labels=labels)
+            w.changed.connect(self._mark_dirty)
+            return w, w
         if keys == ('appearance', 'accent'):
-            w = ChoiceButtons(meta['options'], swatches=theme.ACCENTS)
+            labels = {o: t_option('accent', o) if t_option('accent', o) != o else o.capitalize()
+                      for o in meta['options']}
+            w = ChoiceButtons(meta['options'], swatches=theme.ACCENTS, labels=labels)
             w.changed.connect(self._mark_dirty)
             return w, w
         if keys == ('appearance', 'theme'):
-            w = ChoiceButtons(meta['options'])
+            labels = {o: t_option('theme', o) if t_option('theme', o) != o else o.capitalize()
+                      for o in meta['options']}
+            w = ChoiceButtons(meta['options'], labels=labels)
             w.changed.connect(self._mark_dirty)
             return w, w
         if name == 'sound_device':
@@ -394,7 +408,9 @@ class SettingsPage(QWidget):
             return w, w
         if 'options' in meta:
             w = QComboBox()
-            w.addItems([str(o) for o in meta['options']])
+            for o in meta['options']:
+                val = str(o)
+                w.addItem(t_option(name, val), val)
             w.setFixedWidth(320)
             w.currentIndexChanged.connect(self._mark_dirty)
             return w, w
@@ -406,20 +422,20 @@ class SettingsPage(QWidget):
             box.setFixedWidth(420)
             bl = hbox(spacing=8, parent=box)
             bl.addWidget(w, 1)
-            browse = theme.button('Browse')
+            browse = theme.button(t('Browse'))
             browse.clicked.connect(lambda: self._browse(w, name, keys))
             bl.addWidget(browse)
             return w, box
         w.setFixedWidth(320 if kind == 'str' else 140)
         if name == 'language':
-            w.setPlaceholderText('auto-detect (e.g. en, nl)')
+            w.setPlaceholderText(t('auto-detect (e.g. en, nl)'))
         return w, w
 
     @staticmethod
     def _fill_microphones(combo):
         combo.clear()
         default = audio_devices.default_input()
-        combo.addItem(f'Windows default ({default.label})' if default else 'Windows default', None)
+        combo.addItem(t('Windows default ({label})', label=default.label) if default else t('Windows default'), None)
         for dev in audio_devices.list_inputs():
             combo.addItem(dev.label, dev.value)
 
@@ -441,11 +457,16 @@ class SettingsPage(QWidget):
                     match = next((d for d in audio_devices.list_inputs() if d.index == index), None)
                     idx = w.findData(match.value) if match else -1
                     if idx < 0:
-                        w.addItem(f'{value} (not connected)', value)
+                        w.addItem(t('{value} (not connected)', value=value), value)
                         idx = w.count() - 1
                 w.setCurrentIndex(max(0, idx))
             elif isinstance(w, QComboBox):
-                w.setCurrentText('' if value is None else str(value))
+                val = '' if value is None else str(value)
+                idx = w.findData(val)
+                if idx >= 0:
+                    w.setCurrentIndex(idx)
+                else:
+                    w.setCurrentText(val)
             elif isinstance(w, QLineEdit):
                 w.setText('' if value is None else str(value))
         try:
@@ -470,7 +491,8 @@ class SettingsPage(QWidget):
         if isinstance(w, QComboBox) and keys[-1] == 'sound_device':
             return w.currentData()
         if isinstance(w, QComboBox):
-            return w.currentText() or None
+            data = w.currentData()
+            return data if data is not None else (w.currentText() or None)
         text = w.text().strip()
         if kind in ('int', 'float'):
             try:
@@ -487,7 +509,7 @@ class SettingsPage(QWidget):
         try:
             ConfigManager.save_config()
         except OSError as e:
-            QMessageBox.warning(self, 'Could not save', str(e))
+            QMessageBox.warning(self, t('Could not save'), str(e))
             return
         self._set_dirty(False)
         self.saved.emit(old)
@@ -519,14 +541,14 @@ class SettingsPage(QWidget):
     # ------------------------------------------------------------------ claude
     def _on_mcp_add(self):
         self.mcp_add_btn.setEnabled(False)
-        self.mcp_msg.setText('Registering with Claude Code…')
+        self.mcp_msg.setText(t('Registering with Claude Code…'))
         self.mcp_msg.show()
         self.mcpSetupRequested.emit()
 
     def refresh_mcp(self, registered, message=None):
         self.mcp_add_btn.setEnabled(True)
-        self.mcp_state.setText('● Registered in Claude Code' if registered else
-                               '○ Not registered in Claude Code yet')
+        self.mcp_state.setText(t('● Registered in Claude Code') if registered else
+                               t('○ Not registered in Claude Code yet'))
         if message:
             self.mcp_msg.setText(message)
             self.mcp_msg.show()
@@ -535,19 +557,19 @@ class SettingsPage(QWidget):
     def _browse(self, line_edit, name, keys):
         start = os.path.dirname(line_edit.text()) if line_edit.text() else os.path.expanduser('~')
         if name == 'lib_path':
-            path = QFileDialog.getExistingDirectory(self, 'Select folder', start)
+            path = QFileDialog.getExistingDirectory(self, t('Select folder'), start)
         elif name == 'db_path':
-            path, _ = QFileDialog.getSaveFileName(self, 'Session database', start, 'SQLite (*.db)')
+            path, _ = QFileDialog.getSaveFileName(self, t('Session database'), start, t('SQLite (*.db)'))
         else:
             if name == 'binary_path':
-                flt = 'Executables (*.exe);;All files (*)'
+                flt = t('Executables (*.exe);;All files (*)')
             elif 'llm_correction' in keys:
-                flt = 'GGUF models (*.gguf);;All files (*)'
+                flt = t('GGUF models (*.gguf);;All files (*)')
             elif 'whispercpp' in keys:
-                flt = 'ggml models (*.bin);;All files (*)'
+                flt = t('ggml models (*.bin);;All files (*)')
             else:
-                flt = 'All files (*)'
-            path, _ = QFileDialog.getOpenFileName(self, 'Select file', start, flt)
+                flt = t('All files (*)')
+            path, _ = QFileDialog.getOpenFileName(self, t('Select file'), start, flt)
         if path:
             line_edit.setText(os.path.normpath(path))
 
@@ -565,7 +587,7 @@ class SettingsPage(QWidget):
         self.dirty = dirty
         self.save_btn.setEnabled(dirty)
         self.discard_btn.setEnabled(dirty)
-        self.save_hint.setText('Unsaved changes' if dirty else 'Changes apply immediately — no restart.')
+        self.save_hint.setText(t('Unsaved changes') if dirty else t('Changes apply immediately — no restart.'))
 
     def scroll_to(self, key):
         w = self.section_widgets.get(key)
@@ -584,11 +606,11 @@ class SettingsPage(QWidget):
     def request_close(self):
         if self.dirty:
             box = QMessageBox(self)
-            box.setWindowTitle('Unsaved changes')
-            box.setText('Save your changes before leaving settings?')
-            save = box.addButton('Save && apply', QMessageBox.ButtonRole.AcceptRole)
-            discard = box.addButton('Discard', QMessageBox.ButtonRole.DestructiveRole)
-            box.addButton('Cancel', QMessageBox.ButtonRole.RejectRole)
+            box.setWindowTitle(t('Unsaved changes'))
+            box.setText(t('Save your changes before leaving settings?'))
+            save = box.addButton(t('Save && apply'), QMessageBox.ButtonRole.AcceptRole)
+            discard = box.addButton(t('Discard'), QMessageBox.ButtonRole.DestructiveRole)
+            box.addButton(t('Cancel'), QMessageBox.ButtonRole.RejectRole)
             box.exec()
             if box.clickedButton() is save:
                 self.save()

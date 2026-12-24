@@ -12,6 +12,8 @@ from dataclasses import dataclass
 
 import sounddevice as sd
 
+from ui.i18n import t
+
 _SKIP = ('sound mapper', 'geluidstoewijzing', 'primary sound capture', 'primair stuurprogramma')
 
 
@@ -94,10 +96,10 @@ def describe(value):
     """Human-readable name of the microphone a config value selects."""
     if value in (None, ''):
         dev = default_input()
-        return f'{dev.label} (Windows default)' if dev else 'Windows default microphone'
+        return t('{label} (Windows default)', label=dev.label) if dev else t('Windows default microphone')
     index = resolve(value)
     if index is None:
-        return f'{value} (not connected — using the default)'
+        return t('{value} (not connected — using the default)', value=value)
     for dev in list_inputs():
         if dev.index == index:
             return dev.label
@@ -109,7 +111,7 @@ def short_name(value):
     index = resolve(value)
     dev = next((d for d in list_inputs() if d.index == index), None) if index is not None else default_input()
     if dev is None:
-        return 'default mic'
+        return t('default mic')
     label = dev.label
     if '(' in label and label.rstrip().endswith(')'):
         label = label[label.index('(') + 1:-1]

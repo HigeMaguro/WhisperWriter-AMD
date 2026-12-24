@@ -1,0 +1,36 @@
+WhisperWriter-AMD (Japanese UI / Portable Edition) — Modification Notice
+========================================================================
+
+This distribution is a modified version of WhisperWriter-AMD (v2.0.2-amd),
+which is itself a fork of savbell/whisper-writer, licensed under the
+GNU General Public License v3.0 (see LICENSE).
+
+Upstream projects:
+- Original project: https://github.com/savbell/whisper-writer
+- AMD Vulkan fork:  https://github.com/storm-ace/WhisperWriter-AMD
+
+Summary of modifications (2026-12-24):
+1. Added lightweight UI internationalization (src/ui/i18n.py, src/ui/locales/ja.json)
+   with live Japanese / English switching (appearance.ui_language: auto | ja | en)
+   and Japanese UI font selection on Windows (Yu Gothic UI / Meiryo UI).
+2. Fixed Windows right-Alt hotkey detection in pynput (mapped Key.alt_gr and Key.alt
+   in src/key_listener.py) and suppressed Windows menu-bar focus stealing when using
+   a standalone Alt hotkey (unassigned VK 0xE8 menu mask).
+3. Improved Windows clipboard paste reliability (explicit VK_V 0x56 key press, safe
+   inter-key delay, and 0.5 s guarded async clipboard restoration in src/input_simulation.py)
+   and set default input_method to 'clipboard' for reliable CJK/Japanese input.
+4. Added Japanese documentation (README.ja.md, INSTALL.ja.md), startup registration /
+   removal batch scripts (register_startup.bat, unregister_startup.bat), and portable
+   shortcut support in create_shortcut.ps1.
+5. Updated PyInstaller packaging (packaging/whisperwriter.spec, packaging/build_release.ps1)
+   to bundle UI locales, startup scripts, license notices, and Corresponding Source
+   (source/) in accordance with GNU GPL v3.0 Sections 5 and 6.
+
+Corresponding Source:
+The complete modified source code for WhisperWriter-AMD is included in the
+`source/` directory of this distribution package under GNU GPL v3.0.
+
+Warranty Disclaimer:
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE for details.

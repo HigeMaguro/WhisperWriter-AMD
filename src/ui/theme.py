@@ -16,6 +16,7 @@ from PySide6.QtGui import QColor, QFont, QFontDatabase, QGuiApplication, QIcon, 
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QLabel, QPushButton, QToolButton, QWidget
 
+from ui import i18n
 from utils import APP_ROOT
 
 THEMES = ('dark', 'light', 'system')
@@ -110,6 +111,9 @@ def _pick_family(candidates, fallback):
 
 
 def ui_font_family():
+    if i18n.is_japanese():
+        return _pick_family(['Yu Gothic UI', 'Meiryo UI', 'BIZ UDPGothic',
+                             'Noto Sans CJK JP', 'Noto Sans JP', 'Segoe UI'], 'Sans Serif')
     return _pick_family(['IBM Plex Sans', 'Segoe UI Variable Text', 'Segoe UI', 'SF Pro Text',
                          'Cantarell', 'Noto Sans'], 'Sans Serif')
 

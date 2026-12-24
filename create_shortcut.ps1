@@ -1,22 +1,33 @@
 # Creates Desktop + Start Menu shortcuts that launch WhisperWriter without a console window.
+# Supports both the portable build (WhisperWriter.exe) and source install (start_hidden.vbs).
 # Run once after installation:  powershell -ExecutionPolicy Bypass -File create_shortcut.ps1
 # Add -Autostart to also start WhisperWriter at login (in the tray if "Start in tray at login" is on).
 param([switch]$Autostart)
 $ErrorActionPreference = 'Stop'
-$repo   = $PSScriptRoot
-$target = Join-Path $repo 'start_hidden.vbs'
-$icon   = Join-Path $repo 'assets\whisperwriter.ico'
+$root   = $PSScriptRoot
+$exe    = Join-Path $root 'WhisperWriter.exe'
+$vbs    = Join-Path $root 'start_hidden.vbs'
+$icon   = Join-Path $root 'assets\whisperwriter.ico'
 
-if (-not (Test-Path $target)) { throw "start_hidden.vbs not found next to this script ($target)." }
+$isPortable = Test-Path -LiteralPath $exe
+if (-not $isPortable -and -not (Test-Path -LiteralPath $vbs)) {
+    throw "Neither WhisperWriter.exe nor start_hidden.vbs was found next to this script ($root)."
+}
 
 $sh = New-Object -ComObject WScript.Shell
 function New-WWShortcut($path, $extraArgs = '') {
     $lnk = $sh.CreateShortcut($path)
-    $lnk.TargetPath       = 'wscript.exe'            # runs the .vbs windowless
-    $lnk.Arguments        = ('"' + $target + '" ' + $extraArgs).Trim()
-    $lnk.WorkingDirectory = $repo
-    if (Test-Path $icon) { $lnk.IconLocation = $icon }
-    $lnk.Description       = 'Start WhisperWriter (speech-to-text)'
+    if ($isPortable) {
+        $lnk.TargetPath = $exe
+        $lnk.Arguments  = $extraArgs.Trim()
+    } else {
+        $lnk.TargetPath = 'wscript.exe'            # runs the .vbs windowless
+        $lnk.Arguments  = ('"' + $vbs + '" ' + $extraArgs).Trim()
+    }
+    $lnk.WorkingDirectory = $root
+    if (Test-Path -LiteralPath $icon) { $lnk.IconLocation = $icon }
+    elseif ($isPortable) { $lnk.IconLocation = $exe }
+    $lnk.Description = 'Start WhisperWriter (speech-to-text)'
     $lnk.Save()
     Write-Host "Created: $path"
 }

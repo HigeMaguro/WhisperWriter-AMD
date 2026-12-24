@@ -7,6 +7,10 @@
 </p>
 
 <p align="center">
+  <b>English</b> | <a href="README.ja.md">日本語</a>
+</p>
+
+<p align="center">
   <img src="https://img.shields.io/badge/version-2.0.0--amd-orange" alt="version 2.0.0-amd">
   <img src="https://img.shields.io/badge/python-3.11-blue" alt="Python 3.11">
   <img src="https://img.shields.io/badge/UI-PySide6%20%2F%20Qt%206-41cd52" alt="PySide6 / Qt 6">
@@ -483,6 +487,12 @@ JSON-RPC lines (`initialize`, `tools/list`, `tools/call`).
   [SYSTRAN/faster-whisper](https://github.com/SYSTRAN/faster-whisper).
 
 Licensed under the **GNU General Public License v3.0**; see [LICENSE](LICENSE). This is a
-modified version of savbell/whisper-writer. This fork added the whisper.cpp/Vulkan engine
-(June 2026) and the PySide6 UI, session history, Claude Code integration and noise-robust
-voice detection (October 2026). The upstream code remains © its respective authors.
+modified version of savbell/whisper-writer and storm-ace/WhisperWriter-AMD. The
+storm-ace/WhisperWriter-AMD fork added the whisper.cpp/Vulkan engine (June 2026) and the
+PySide6 UI, session history, Claude Code integration and noise-robust voice detection
+(October 2026). The `2.0.2-amd-ja` edition (December 2026) adds Japanese UI localization with
+live Japanese/English switching, Japanese documentation, Windows right-Alt and clipboard paste
+fixes, startup registration scripts, and GPL-compliant portable packaging (see
+[CHANGELOG.md](CHANGELOG.md) and
+[packaging/NOTICE_MODIFICATIONS.txt](packaging/NOTICE_MODIFICATIONS.txt)). The upstream code
+remains © its respective authors.

@@ -4,6 +4,35 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.0.2-amd-ja] - 2026-12-24
+### Added
+- Lightweight UI internationalization (`src/ui/i18n.py`, `src/ui/locales/ja.json`) with live
+  Japanese / English switching (`appearance.ui_language`: `auto` / `ja` / `en`) and Windows
+  Japanese UI font selection (`Yu Gothic UI` / `Meiryo UI`).
+- Japanese documentation ([README.ja.md](README.ja.md), [INSTALL.ja.md](INSTALL.ja.md)) with
+  reciprocal language switcher links in `README.md` and `INSTALL.md`.
+- Double-click Windows startup registration and removal scripts (`register_startup.bat`,
+  `unregister_startup.bat`) and portable executable support (`WhisperWriter.exe`) in
+  `create_shortcut.ps1`.
+- GPL v3.0 modification and third-party license notices (`packaging/NOTICE_MODIFICATIONS.txt`,
+  `packaging/THIRD_PARTY_LICENSES.txt`) and Corresponding Source bundling (`source/`) in
+  `packaging/build_release.ps1`.
+
+### Changed
+- Changed default `post_processing.input_method` to `clipboard` in `src/config_schema.yaml`
+  for reliable Japanese / CJK text insertion out of the box.
+- Improved `packaging/build_release.ps1` to bundle `src/ui/locales`, startup scripts, docs,
+  and licenses, and to create the ZIP archive via Python's `zipfile` module.
+
+### Fixed
+- Windows right Alt hotkey (`alt_right`) not triggering: mapped `pynput` `Key.alt_gr` (and
+  `Key.alt`) in `src/key_listener.py`.
+- Standalone Alt hotkey moving focus to the target editor's menu bar on key release: added
+  Windows menu-mask key (`VK 0xE8`) suppression in `src/key_listener.py`.
+- Clipboard paste reliability on Windows (`src/input_simulation.py`): send explicit `VK_V`
+  (`0x56`) with inter-key delays and restore the previous clipboard asynchronously after 0.5 s
+  only if unchanged.
+
 ## [2.0.2-amd] - 2026-10-19
 ### Fixed
 - "500 Server Error ... /inference" on every dictation when another program (e.g. a WSL or

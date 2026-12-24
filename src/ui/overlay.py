@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QGraphicsDropShadowEffect, QHBoxLayout, QLabel, Q
                                QWidget)
 
 from ui import theme
+from ui.i18n import t
 from ui.widgets import Waveform
 
 
@@ -94,16 +95,16 @@ class RecorderOverlay(QWidget):
         lay.addWidget(mic_icon)
         lay.addSpacing(-8)
         self.mic_label = theme.label('', 'faint')
-        self.mic_label.setToolTip('Microphone in use')
+        self.mic_label.setToolTip(t('Microphone in use'))
         lay.addWidget(self.mic_label)
         self.target_label = theme.label('', 'faint')
         lay.addWidget(self.target_label)
-        stop = theme.tool_button('stop', 'Stop and transcribe', theme.TEXT, 14)
+        stop = theme.tool_button('stop', t('Stop and transcribe'), theme.TEXT, 14)
         stop.setProperty('role', 'pill-stop')
         stop.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         stop.clicked.connect(self.stopRequested)
         lay.addWidget(stop)
-        cancel = theme.tool_button('x', 'Cancel (discard recording)', theme.MUTED, 14)
+        cancel = theme.tool_button('x', t('Cancel (discard recording)'), theme.MUTED, 14)
         cancel.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         cancel.clicked.connect(self.cancelRequested)
         lay.addWidget(cancel)
@@ -114,7 +115,7 @@ class RecorderOverlay(QWidget):
         lay.setContentsMargins(18, 14, 20, 14)
         self.spinner = _Spinner()
         lay.addWidget(self.spinner)
-        self.busy_label = QLabel('Transcribing…')
+        self.busy_label = QLabel(t('Transcribing…'))
         lay.addWidget(self.busy_label)
         self.busy_detail = theme.label('', 'info-mono')
         lay.addWidget(self.busy_detail)
@@ -167,8 +168,8 @@ class RecorderOverlay(QWidget):
         self.hide_timer.stop()
         self.pill.radius = 28
         seconds = time.monotonic() - self._started if self._started else 0
-        self.busy_label.setText(f'Transcribing {self._fmt(seconds)} of audio' if seconds else
-                                'Transcribing…')
+        self.busy_label.setText(t('Transcribing {duration} of audio', duration=self._fmt(seconds))
+                                if seconds else t('Transcribing…'))
         self.busy_detail.setText(detail)
         self.busy_detail.setVisible(bool(detail))
         self.spinner.start()

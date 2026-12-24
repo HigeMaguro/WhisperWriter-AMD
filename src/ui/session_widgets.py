@@ -5,8 +5,9 @@ import time
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QWidget
 
-from ui import theme
+from ui import i18n, theme
 from ui.formatting import fmt_clock
+from ui.i18n import t
 from ui.widgets import hbox, vbox
 
 
@@ -61,17 +62,18 @@ class EntryWidget(QFrame):
         if d.get('target_app'):
             head.addWidget(theme.label(f"→ {d['target_app']}", 'chip'))
         if d.get('latency_s'):
-            head.addWidget(theme.label(f"{d['latency_s']:.1f} s", 'chip'))
+            unit = '秒' if i18n.is_japanese() else 's'
+            head.addWidget(theme.label(f"{d['latency_s']:.1f} {unit}", 'chip'))
         if d.get('corrected'):
-            head.addWidget(theme.label('LLM corrected', 'chip-info'))
+            head.addWidget(theme.label(t('LLM corrected'), 'chip-info'))
         head.addStretch(1)
-        send_btn = theme.tool_button('send', 'Send this dictation to Claude', theme.FAINT, 14)
+        send_btn = theme.tool_button('send', t('Send this dictation to Claude'), theme.FAINT, 14)
         send_btn.clicked.connect(lambda: self.sendRequested.emit(d['text']))
         head.addWidget(send_btn)
-        copy_btn = theme.tool_button('copy', 'Copy text', theme.FAINT, 14)
+        copy_btn = theme.tool_button('copy', t('Copy text'), theme.FAINT, 14)
         copy_btn.clicked.connect(lambda: self.copyRequested.emit(d['text']))
         head.addWidget(copy_btn)
-        del_btn = theme.tool_button('trash', 'Delete dictation', theme.FAINT, 14)
+        del_btn = theme.tool_button('trash', t('Delete dictation'), theme.FAINT, 14)
         del_btn.clicked.connect(lambda: self.deleteRequested.emit(self.dictation_id))
         head.addWidget(del_btn)
         right.addLayout(head)
@@ -88,7 +90,7 @@ class SummaryBox(QWidget):
     def __init__(self):
         super().__init__()
         lay = vbox(spacing=6, parent=self)
-        lay.addWidget(theme.label('SUMMARY', 'section'))
+        lay.addWidget(theme.label(t('SUMMARY'), 'section'))
         self.text = theme.label('', 'summary', wrap=True, selectable=True)
         self.text.setTextFormat(Qt.TextFormat.PlainText)
         lay.addWidget(self.text)

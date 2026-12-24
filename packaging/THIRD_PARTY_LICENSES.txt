@@ -1,0 +1,88 @@
+THIRD-PARTY SOFTWARE LICENSES AND NOTICES
+=========================================
+
+This portable package of WhisperWriter-AMD bundles the following open-source
+components. Each component remains subject to its own license terms.
+
+------------------------------------------------------------------------
+1. WhisperWriter-AMD / whisper-writer
+   License: GNU General Public License v3.0 (GPL-3.0)
+   Source:  https://github.com/storm-ace/WhisperWriter-AMD
+            https://github.com/savbell/whisper-writer
+   Full license text: see LICENSE in this folder.
+   Corresponding Source: see source/ in this folder.
+
+------------------------------------------------------------------------
+2. whisper.cpp (whisper-server.exe, ggml*.dll)
+   License: MIT License
+   Source:  https://github.com/ggml-org/whisper.cpp (built from v1.9.5, GGML_VULKAN=ON)
+
+   MIT License
+   Copyright (c) 2023-2026 The ggml authors
+
+   Permission is hereby granted, free of charge, to any person obtaining a copy
+   of this software and associated documentation files (the "Software"), to deal
+   in the Software without restriction, including without limitation the rights
+   to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+   copies of the Software, and to permit persons to whom the Software is
+   furnished to do so, subject to the following conditions:
+
+   The above copyright notice and this permission notice shall be included in all
+   copies or substantial portions of the Software.
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+   SOFTWARE.
+
+------------------------------------------------------------------------
+3. PySide6 / Qt 6
+   License: GNU Lesser General Public License v3.0 (LGPL-3.0)
+   Source:  https://code.qt.io/cgit/pyside/pyside-setup.git/
+            https://www.qt.io/licensing/open-source-lgpl-obligations
+   Note:    Bundled dynamically in _internal/ (PyInstaller --onedir layout).
+
+------------------------------------------------------------------------
+4. Python 3.11 Runtime
+   License: Python Software Foundation License Version 2 (PSF-2.0)
+   Source:  https://www.python.org/psf/license/
+
+------------------------------------------------------------------------
+5. MinGW-w64 / GCC Runtime Libraries (WinLibs POSIX UCRT build)
+   Files:   libgcc_s_seh-1.dll, libstdc++-6.dll, libgomp-1.dll,
+            libwinpthread-1.dll, libdl.dll (if present in whisper.cpp/)
+   License: GNU General Public License v3.0 with GCC Runtime Library
+            Exception v3.1 (GCC runtime libraries) and MIT / ZPL-2.1
+            (MinGW-w64 / winpthreads).
+   Source:  https://gcc.gnu.org/
+            https://www.mingw-w64.org/
+            https://winlibs.com/
+
+------------------------------------------------------------------------
+6. Bundled Python Packages (in _internal/)
+   - PyInstaller bootloader : GPL-2.0-or-later with Bootloader Exception
+   - pynput                 : LGPL-3.0-or-later
+   - numpy                  : BSD-3-Clause
+   - sounddevice            : MIT
+   - soundfile (libsndfile) : BSD-3-Clause / LGPL-2.1
+   - webrtcvad-wheels       : MIT (WebRTC VAD: BSD-3-Clause)
+   - requests               : Apache-2.0
+   - urllib3                : MIT
+   - certifi                : MPL-2.0
+   - charset-normalizer     : MIT
+   - idna                   : BSD-3-Clause
+   - PyYAML                 : MIT
+   - pyperclip              : BSD-3-Clause
+   - python-dotenv          : BSD-3-Clause
+   - audioplayer            : MIT
+   - cffi / pycparser       : MIT / BSD-3-Clause
+
+------------------------------------------------------------------------
+7. Whisper Models (downloaded separately on first launch, not bundled here)
+   - ggml-large-v3-turbo.bin (OpenAI Whisper / whisper.cpp ggml conversion)
+   License: MIT License
+   Source:  https://huggingface.co/ggerganov/whisper.cpp
+            https://github.com/openai/whisper

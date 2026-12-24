@@ -1,5 +1,7 @@
 # INSTALL — WhisperWriter-AMD (Windows)
 
+**English** | [日本語](INSTALL.ja.md)
+
 Step-by-step installation on Windows, plus the problems we hit and how they were solved.
 For the **AMD GPU engine** (whisper.cpp + Vulkan), see [Step 3 in the README](README.md#step-3--build-whispercpp-with-vulkan-amd-gpu).
 

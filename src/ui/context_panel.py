@@ -5,7 +5,8 @@ from PySide6.QtWidgets import QFrame, QLabel, QScrollArea, QWidget
 
 from claude_integration import TOOL_NAMES
 from transcription import parse_vocabulary
-from ui import theme
+from ui import i18n, theme
+from ui.i18n import t
 from ui.widgets import ChipRow, Toggle, hbox, vbox
 from utils import ConfigManager
 
@@ -46,7 +47,7 @@ class ContextPanel(QWidget):
     # ------------------------------------------------------------------ build
     def _build_mcp_card(self):
         sec = vbox(spacing=10)
-        sec.addWidget(theme.label('CLAUDE CODE LINK', 'section'))
+        sec.addWidget(theme.label(t('CLAUDE CODE LINK'), 'section'))
         card = QFrame()
         card.setObjectName('Card')
         cl = vbox((12, 12, 12, 12), 8, card)
@@ -59,7 +60,7 @@ class ContextPanel(QWidget):
         self.mcp_desc = theme.label('', 'faint', wrap=True)
         cl.addWidget(self.mcp_desc)
         cl.addWidget(ChipRow(TOOL_NAMES))
-        self.mcp_btn = theme.button('Set up', None, 'terminal')
+        self.mcp_btn = theme.button(t('Set up'), None, 'terminal')
         self.mcp_btn.clicked.connect(lambda: self.openSettingsRequested.emit('claude'))
         cl.addWidget(self.mcp_btn)
         sec.addWidget(card)
@@ -67,15 +68,16 @@ class ContextPanel(QWidget):
 
     def _build_toggles(self):
         sec = vbox(spacing=12)
-        sec.addWidget(theme.label('SMART DICTATION', 'section'))
+        sec.addWidget(theme.label(t('SMART DICTATION'), 'section'))
         self.toggles = {}
         for keys, text in QUICK_TOGGLES:
+            label_text = t(text)
             row = hbox(spacing=12)
-            lbl = QLabel(text)
+            lbl = QLabel(label_text)
             lbl.setWordWrap(True)
             row.addWidget(lbl, 1)
             toggle = Toggle()
-            toggle.setAccessibleName(text)
+            toggle.setAccessibleName(label_text)
             toggle.toggled.connect(lambda checked, k=keys: self.settingToggled.emit(k, checked))
             row.addWidget(toggle)
             self.toggles[keys] = toggle
@@ -85,15 +87,15 @@ class ContextPanel(QWidget):
     def _build_vocabulary(self):
         sec = vbox(spacing=10)
         head = hbox()
-        head.addWidget(theme.label('PROJECT VOCABULARY', 'section'), 1)
-        edit = theme.button('Edit', 'ghost')
+        head.addWidget(theme.label(t('PROJECT VOCABULARY'), 'section'), 1)
+        edit = theme.button(t('Edit'), 'ghost')
         edit.setFixedHeight(26)
         edit.clicked.connect(lambda: self.openSettingsRequested.emit('correction'))
         head.addWidget(edit)
         sec.addLayout(head)
         self.vocab_chips = ChipRow()
         sec.addWidget(self.vocab_chips)
-        sec.addWidget(theme.label('Fed to Whisper as a prompt so names land right the first time.',
+        sec.addWidget(theme.label(t('Fed to Whisper as a prompt so names land right the first time.'),
                                   'faint', wrap=True))
         self.lay.addLayout(sec)
 
@@ -101,11 +103,11 @@ class ContextPanel(QWidget):
         card = QFrame()
         card.setObjectName('Card')
         el = vbox((12, 12, 12, 12), 8, card)
-        el.addWidget(theme.label('ENGINE', 'section'))
+        el.addWidget(theme.label(t('ENGINE'), 'section'))
         self.stat_values = {}
         for key in STAT_ROWS:
             row = hbox(spacing=12)
-            row.addWidget(QLabel(key))
+            row.addWidget(QLabel(t(key)))
             value = theme.label('—', 'value')
             value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             value.setWordWrap(True)
@@ -122,16 +124,16 @@ class ContextPanel(QWidget):
             toggle.blockSignals(False)
         words = parse_vocabulary(ConfigManager.get_config_value('model_options', 'common', 'vocabulary'))
         shown = words[:12] + ([f'+ {len(words) - 12}'] if len(words) > 12 else [])
-        self.vocab_chips.set_chips(shown or ['none yet'])
+        self.vocab_chips.set_chips(shown or [t('none yet')])
 
     def set_mcp_registered(self, registered):
         theme.set_dot_color(self.mcp_dot, theme.INFO if registered else theme.FAINT)
-        self.mcp_title.setText('MCP server registered' if registered else 'MCP server not set up')
+        self.mcp_title.setText(t('MCP server registered') if registered else t('MCP server not set up'))
         self.mcp_desc.setText(
-            'Claude Code can search and read your sessions with the whisperwriter tools.'
+            t('Claude Code can search and read your sessions with the whisperwriter tools.')
             if registered else
-            'Register the whisperwriter MCP server so Claude Code can look back through your '
-            'dictations for context.')
+            t('Register the whisperwriter MCP server so Claude Code can look back through your '
+              'dictations for context.'))
         self.mcp_btn.setVisible(not registered)
 
     def set_engine(self, status):
@@ -141,5 +143,6 @@ class ContextPanel(QWidget):
         self.stat_values['Model'].setText(status.model or '—')
 
     def set_speed(self, avg_latency, speed_text):
-        self.stat_values['Avg latency'].setText(f'{avg_latency:.2f} s' if avg_latency else '—')
+        unit = '秒' if i18n.is_japanese() else 's'
+        self.stat_values['Avg latency'].setText(f'{avg_latency:.2f} {unit}' if avg_latency else '—')
         self.stat_values['Avg speed'].setText(speed_text or '—')

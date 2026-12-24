@@ -11,6 +11,7 @@ import audio_devices
 from active_window import Target, backtick_filenames, fix_claude_name, foreground_target
 from engine import EngineState
 from result_thread import ResultThread, Status
+from ui.i18n import t
 from utils import ConfigManager
 
 
@@ -68,10 +69,10 @@ class DictationController(QObject):
         if self.recording:
             return
         if not self.engine.ready:
-            msg = ('The engine is still starting — try again in a moment.'
+            msg = (t('The engine is still starting — try again in a moment.')
                    if self.engine.status.state is EngineState.STARTING else
-                   'The engine is not running. Open Settings → Engine & GPU to fix it.')
-            self.overlay.show_message(msg, head='Not ready')
+                   t('The engine is not running. Open Settings → Engine & GPU to fix it.'))
+            self.overlay.show_message(msg, head=t('Not ready'))
             return
         thread = ResultThread(self.engine.local_model, continuous=self._mode() == 'continuous')
         thread.source = source
@@ -115,7 +116,7 @@ class DictationController(QObject):
             return
         if status == Status.RECORDING:
             mic = audio_devices.short_name(ConfigManager.get_config_value('recording_options', 'sound_device'))
-            target = thread.target.label if thread.source == Source.HOTKEY else 'session'
+            target = thread.target.label if thread.source == Source.HOTKEY else t('session')
             self.overlay.show_recording(target, mic)
         elif status == Status.TRANSCRIBING:
             self.overlay.show_transcribing(self.engine.status.compute_label)
@@ -124,7 +125,7 @@ class DictationController(QObject):
 
     def _on_result(self, thread, result):
         if result.error:
-            self.overlay.show_message(result.error, head='Transcription failed')
+            self.overlay.show_message(result.error, head=t('Transcription failed'))
             return
         if not result.text.strip():
             return   # noise or a filtered hallucination
@@ -149,9 +150,9 @@ class DictationController(QObject):
         self.dictated.emit(result, target, typed)
 
         if self._overlay_enabled():
-            head = (f'Typed into {target.app} · {result.latency_s:.1f} s' if typed
-                    else f'Saved to session · {result.latency_s:.1f} s')
-            self.overlay.show_result(result.text, head, 'Ctrl Z to undo' if typed else '',
+            head = (t('Typed into {app} · {latency:.1f} s', app=target.app, latency=result.latency_s) if typed
+                    else t('Saved to session · {latency:.1f} s', latency=result.latency_s))
+            self.overlay.show_result(result.text, head, t('Ctrl Z to undo') if typed else '',
                                      then_recording=thread is self.current and thread.is_recording)
         if ConfigManager.get_config_value('misc', 'noise_on_completion'):
             from audioplayer import AudioPlayer   # optional dependency, only when enabled

@@ -2,6 +2,9 @@
 
 import time
 
+from ui import i18n
+from ui.i18n import t
+
 
 def days_ago(ts):
     """Whole calendar days between `ts` and today (0 = today, 1 = yesterday)."""
@@ -13,28 +16,34 @@ def days_ago(ts):
 
 
 def fmt_when(ts):
-    """'14:05' today, 'Yesterday', otherwise 'Oct 12'."""
+    """'14:05' today, 'Yesterday', otherwise 'Oct 12' (or '10/12' in Japanese)."""
     days = days_ago(ts)
     if days == 0:
         return time.strftime('%H:%M', time.localtime(ts))
     if days == 1:
-        return 'Yesterday'
-    return time.strftime('%b %d', time.localtime(ts))
+        return t('Yesterday')
+    return time.strftime('%m/%d' if i18n.is_japanese() else '%b %d', time.localtime(ts))
 
 
 def day_group(ts):
     days = days_ago(ts)
     if days == 0:
-        return 'TODAY'
+        return t('TODAY')
     if days == 1:
-        return 'YESTERDAY'
+        return t('YESTERDAY')
     if days < 7:
-        return 'THIS WEEK'
-    return 'EARLIER'
+        return t('THIS WEEK')
+    return t('EARLIER')
 
 
 def fmt_duration(seconds):
     seconds = int(seconds or 0)
+    if i18n.is_japanese():
+        if seconds >= 3600:
+            return f'{seconds // 3600}時間 {seconds % 3600 // 60}分'
+        if seconds >= 60:
+            return f'{seconds // 60} 分'
+        return f'{seconds} 秒'
     if seconds >= 3600:
         return f'{seconds // 3600}h {seconds % 3600 // 60}m'
     if seconds >= 60:
@@ -47,7 +56,17 @@ def fmt_clock(seconds):
     return f'{seconds // 60}:{seconds % 60:02d}'
 
 
+_JA_UNITS = {
+    'dictation': '件',
+    'word': '語',
+    'session': 'セッション',
+}
+
+
 def plural(n, word):
+    if i18n.is_japanese():
+        unit = _JA_UNITS.get(word, word)
+        return f'{n:,} {unit}'
     return f'{n:,} {word}{"" if n == 1 else "s"}'
 
 

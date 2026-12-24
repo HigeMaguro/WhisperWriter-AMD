@@ -1,9 +1,10 @@
 import subprocess
 import os
 import signal
+import threading
 import time
 import pyperclip
-from pynput.keyboard import Controller as PynputController, Key
+from pynput.keyboard import Controller as PynputController, Key, KeyCode
 
 from utils import ConfigManager
 
@@ -111,14 +112,27 @@ class InputSimulator:
         pyperclip.copy(text)
         time.sleep(0.05)  # let the OS register the new clipboard before pasting
 
+        # Use explicit VK_V (0x56) on Windows so Ctrl+V works regardless of IME / layout.
+        v_key = KeyCode.from_vk(0x56) if os.name == 'nt' else 'v'
         keyboard.press(Key.ctrl)
-        keyboard.press('v')
-        keyboard.release('v')
+        time.sleep(0.02)
+        keyboard.press(v_key)
+        time.sleep(0.02)
+        keyboard.release(v_key)
+        time.sleep(0.02)
         keyboard.release(Key.ctrl)
 
         if restore and previous is not None:
-            time.sleep(0.15)  # let the paste complete before restoring
-            pyperclip.copy(previous)
+            # Give slower editors (VS Code, Visual Studio, Electron, browsers) enough time
+            # to read the clipboard before restoring the previous contents, without blocking
+            # the UI thread — and only restore if nothing newer replaced the clipboard.
+            def _restore_clipboard():
+                try:
+                    if pyperclip.paste() == text:
+                        pyperclip.copy(previous)
+                except Exception:
+                    pass
+            threading.Timer(0.5, _restore_clipboard).start()
 
     def _typewrite_pynput(self, text, interval):
         """

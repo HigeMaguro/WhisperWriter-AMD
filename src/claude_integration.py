@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from mcp_server import SERVER_NAME, TOOLS
+from ui.i18n import t
 from utils import APP_ROOT, IS_FROZEN
 
 MCP_SCRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mcp_server.py')
@@ -72,16 +73,16 @@ def register(db_path=None):
     """Run `claude mcp add` (blocking; call it off the UI thread). Returns (ok, message)."""
     claude = shutil.which('claude')
     if not claude:
-        return False, 'The claude CLI was not found on PATH. Copy the command and run it in a terminal.'
+        return False, t('The claude CLI was not found on PATH. Copy the command and run it in a terminal.')
     cmd = [claude] + add_command(db_path)[1:]
     try:
         flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=30, creationflags=flags)
     except Exception as e:
-        return False, f'Could not run claude: {e}'
+        return False, t('Could not run claude: {error}', error=e)
     output = (res.stdout + res.stderr).strip()
     if res.returncode == 0:
-        return True, 'Registered. Restart Claude Code sessions to pick up the whisperwriter tools.'
+        return True, t('Registered. Restart Claude Code sessions to pick up the whisperwriter tools.')
     if 'already exists' in output.lower():
-        return True, 'Already registered in Claude Code.'
-    return False, output or f'claude exited with code {res.returncode}'
+        return True, t('Already registered in Claude Code.')
+    return False, output or t('claude exited with code {code}', code=res.returncode)

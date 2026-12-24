@@ -13,6 +13,7 @@ from PySide6.QtCore import QObject, Signal
 import model_setup
 from llamacpp_server import LlamaCppServer
 from transcription import EngineKind, create_local_model, model_label, resolve_engine
+from ui.i18n import t
 from utils import ConfigManager
 from whispercpp_server import WhisperCppServer, bundled_model
 
@@ -59,10 +60,17 @@ class EngineManager(QObject):
     def __init__(self):
         super().__init__()
         self.local_model = None
-        self.status = EngineStatus(EngineState.STARTING, 'Starting engine…')
+        self._status_builder = lambda: EngineStatus(EngineState.STARTING, t('Starting engine…'))
+        self.status = self._status_builder()
         self._run = None
         self._generation = 0
         self._lock = threading.Lock()
+
+    def refresh_status(self):
+        """Re-render the current EngineStatus (e.g. after switching UI language)."""
+        if self._status_builder:
+            self.status = self._status_builder()
+            self.statusChanged.emit(self.status)
 
     @property
     def ready(self):
@@ -80,7 +88,7 @@ class EngineManager(QObject):
             run = _Run(self._generation)
             self._run = run
             self.local_model = None
-        self._emit(run, EngineStatus(EngineState.STARTING, 'Starting engine…'))
+        self._emit(run, lambda: EngineStatus(EngineState.STARTING, t('Starting engine…')))
         threading.Thread(target=self._start_blocking, args=(old, run), daemon=True).start()
 
     def stop(self):
@@ -101,10 +109,15 @@ class EngineManager(QObject):
         with self._lock:
             return self._run is run
 
-    def _emit(self, run, status):
+    def _emit(self, run, status_or_builder):
         if self._is_current(run):
-            self.status = status
-            self.statusChanged.emit(status)
+            if callable(status_or_builder):
+                self._status_builder = status_or_builder
+                self.status = status_or_builder()
+            else:
+                self._status_builder = None
+                self.status = status_or_builder
+            self.statusChanged.emit(self.status)
 
     def _start_blocking(self, old, run):
         if old:
@@ -118,14 +131,23 @@ class EngineManager(QObject):
             ConfigManager.save_config()
             kind = EngineKind.WHISPERCPP
         try:
-            status = (self._start_whispercpp(run) if kind is EngineKind.WHISPERCPP
-                      else self._start_faster_whisper(run))
+            builder = (self._start_whispercpp(run) if kind is EngineKind.WHISPERCPP
+                       else self._start_faster_whisper(run))
+            status = builder()
             if status.state is EngineState.READY:
-                status.detail = self._start_llm(run, status.detail)
+                llm_note_key = self._start_llm(run)
+                if llm_note_key:
+                    base_builder = builder
+                    def builder(b=base_builder, key=llm_note_key):
+                        st = b()
+                        note = t(key)
+                        st.detail = f'{st.detail} · {note}' if st.detail else note
+                        return st
         except Exception as e:
-            status = EngineStatus(EngineState.ERROR, 'Engine failed to start', str(e), kind)
+            err = str(e)
+            builder = lambda e=err, k=kind: EngineStatus(EngineState.ERROR, t('Engine failed to start'), e, k)
         if self._is_current(run):
-            self._emit(run, status)
+            self._emit(run, builder)
         else:
             self._stop_servers(run)   # superseded while loading
 
@@ -134,24 +156,30 @@ class EngineManager(QObject):
         if not opts.get('model_path') and not bundled_model() and opts.get('auto_start', True):
             self._download_ggml_model(run)
         model = model_label(opts.get('model_path') or bundled_model())
-        self._emit(run, EngineStatus(EngineState.STARTING, f'Loading {model or "model"} on the GPU…',
-                                     kind=EngineKind.WHISPERCPP, model=model))
+        self._emit(run, lambda m=model: EngineStatus(
+            EngineState.STARTING, t('Loading {model} on the GPU…', model=m or t('model')),
+            kind=EngineKind.WHISPERCPP, model=m))
         server = WhisperCppServer()
         run.servers.append(server)
         ok = server.start() if opts.get('auto_start', True) else server.is_available()
         if not ok:
-            return EngineStatus(EngineState.ERROR, 'whisper.cpp server not running',
-                                'Check the server binary and ggml model path in Settings → Engine & GPU.',
-                                EngineKind.WHISPERCPP, model=model)
+            return lambda m=model: EngineStatus(
+                EngineState.ERROR, t('whisper.cpp server not running'),
+                t('Check the server binary and ggml model path in Settings → Engine & GPU.'),
+                EngineKind.WHISPERCPP, model=m)
         backend, device = server.device_info()
-        status = EngineStatus(EngineState.READY, '', f'whisper-server at {server.host}:{server.port}',
-                              EngineKind.WHISPERCPP, backend or '', device or '', model)
-        if device:
-            status.detail += f' · {device}'
-        if backend == 'CPU':
-            status.detail += ' · no GPU found: whisper.cpp runs on the CPU (build with -DGGML_VULKAN=ON)'
-        status.title = ' · '.join(p for p in ('Ready', 'whisper.cpp', backend, model) if p)
-        return status
+        host, port = server.host, server.port
+
+        def build():
+            detail = t('whisper-server at {host}:{port}', host=host, port=port)
+            if device:
+                detail += f' · {device}'
+            if backend == 'CPU':
+                detail += ' · ' + t('no GPU found: whisper.cpp runs on the CPU (build with -DGGML_VULKAN=ON)')
+            title = ' · '.join(p for p in (t('Ready'), 'whisper.cpp', backend, model) if p)
+            return EngineStatus(EngineState.READY, title, detail,
+                                EngineKind.WHISPERCPP, backend or '', device or '', model)
+        return build
 
     def _download_ggml_model(self, run):
         name = model_setup.GGML_DEFAULT_MODEL
@@ -162,37 +190,42 @@ class EngineManager(QObject):
             if pct != shown[0]:
                 shown[0] = pct
                 mb = f'{done / 2**20:,.0f} / {total / 2**20:,.0f} MB' if total else f'{done / 2**20:,.0f} MB'
-                self._emit(run, EngineStatus(
-                    EngineState.STARTING, f'Downloading {name} model… {pct}%' if total
-                    else f'Downloading {name} model…', f'First start only · {mb}',
+                self._emit(run, lambda p=pct, m=mb, has_total=bool(total): EngineStatus(
+                    EngineState.STARTING,
+                    t('Downloading {name} model… {pct}%', name=name, pct=p) if has_total
+                    else t('Downloading {name} model…', name=name),
+                    t('First start only · {mb}', mb=m),
                     EngineKind.WHISPERCPP, model=name))
 
-        self._emit(run, EngineStatus(EngineState.STARTING, f'Downloading {name} model…',
-                                     'First start only', EngineKind.WHISPERCPP, model=name))
+        self._emit(run, lambda: EngineStatus(
+            EngineState.STARTING, t('Downloading {name} model…', name=name),
+            t('First start only'), EngineKind.WHISPERCPP, model=name))
         model_setup.download_ggml_model(name, progress, cancelled=lambda: not self._is_current(run))
 
     def _start_faster_whisper(self, run):
         opts = ConfigManager.get_config_section('model_options').get('local', {})
         model, device = opts.get('model') or 'base', (opts.get('device') or 'cpu').upper()
         if not model_setup.faster_whisper_available():
-            self._emit(run, EngineStatus(EngineState.STARTING, 'Installing faster-whisper…',
-                                         'First start only, this takes a minute',
-                                         EngineKind.FASTER_WHISPER, model=model))
+            self._emit(run, lambda m=model: EngineStatus(
+                EngineState.STARTING, t('Installing faster-whisper…'),
+                t('First start only, this takes a minute'),
+                EngineKind.FASTER_WHISPER, model=m))
             model_setup.install_faster_whisper()
-        self._emit(run, EngineStatus(EngineState.STARTING, f'Loading {model} on the {device}…',
-                                     kind=EngineKind.FASTER_WHISPER, model=model))
+        self._emit(run, lambda m=model, d=device: EngineStatus(
+            EngineState.STARTING, t('Loading {model} on the {device}…', model=m, device=d),
+            kind=EngineKind.FASTER_WHISPER, model=m))
         local_model = create_local_model()
         with self._lock:
             if self._run is run:
                 self.local_model = local_model
-        return EngineStatus(EngineState.READY, f'Ready · faster-whisper · {device} · {model}', '',
-                            EngineKind.FASTER_WHISPER, device, '', model)
+        return lambda m=model, d=device: EngineStatus(
+            EngineState.READY, f"{t('Ready')} · faster-whisper · {d} · {m}", '',
+            EngineKind.FASTER_WHISPER, d, '', m)
 
-    def _start_llm(self, run, detail):
+    def _start_llm(self, run):
         llm = ConfigManager.get_config_section('post_processing').get('llm_correction', {})
         if not (llm.get('enabled') and llm.get('auto_start', True)):
-            return detail
+            return None
         server = LlamaCppServer()
         run.servers.append(server)
-        note = 'LLM correction ready' if server.start() else 'LLM server failed (raw text is used)'
-        return f'{detail} · {note}' if detail else note
+        return 'LLM correction ready' if server.start() else 'LLM server failed (raw text is used)'
