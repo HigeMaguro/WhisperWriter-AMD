@@ -74,8 +74,16 @@ model_options:
       type: str
       description: "The path to the local Whisper model. If not specified, the default model will be downloaded."
 
-  # Configuration for the whisper.cpp server engine (GPU via Vulkan, e.g. AMD iGPUs)
+  # Configuration for the whisper.cpp server engine (GPU via Vulkan, with CPU fallback)
   whispercpp:
+    compute_device:
+      value: auto
+      type: str
+      description: "Compute device for whisper.cpp. 'auto' uses Vulkan GPU and automatically falls back to Vulkan (no flash-attn) and then CPU if GPU startup fails. 'gpu' forces Vulkan GPU. 'cpu' forces CPU only (--no-gpu)."
+      options:
+        - auto
+        - gpu
+        - cpu
     binary_path:
       value: null
       type: str

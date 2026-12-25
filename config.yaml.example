@@ -9,8 +9,9 @@ model_options:
     vocabulary: ""            # optional: names, file names, jargon (comma separated)
     language: null            # e.g. 'en', 'nl'; null = auto-detect
     temperature: 0.0
-  # Used when engine = whispercpp (local whisper.cpp server, GPU via Vulkan)
+  # Used when engine = whispercpp (local whisper.cpp server, Vulkan GPU or CPU)
   whispercpp:
+    compute_device: auto      # auto (Vulkan GPU -> CPU fallback) | gpu | cpu
     auto_start: true          # let WhisperWriter launch/stop the server
     binary_path: C:\path\to\whisper.cpp\build\bin\whisper-server.exe
     model_path: C:\path\to\whisper.cpp\models\ggml-large-v3.bin   # ggml format!

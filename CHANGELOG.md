@@ -4,6 +4,36 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [2.0.3-amd-ja] - 2026-12-25
+### Added
+- `model_options.whispercpp.compute_device` setting (`auto` / `gpu` / `cpu`) in
+  `src/config_schema.yaml`, `config.yaml.example`, and Settings → Engine & GPU.
+- Automatic Vulkan startup fallback in `src/whispercpp_server.py`: in `auto` mode, if
+  `whisper-server.exe` exits immediately (e.g. older AMD Vega iGPUs, Vulkan Flash
+  Attention incompatibility, or VRAM exhaustion), the app automatically retries with
+  `--no-flash-attn` and then `--no-gpu` (CPU mode).
+- Detailed startup failure diagnostics in `src/whispercpp_server.py` and `src/engine.py`:
+  surfaces Windows exit codes (including `STATUS_ILLEGAL_INSTRUCTION 0xC000001D` and
+  `STATUS_DLL_NOT_FOUND 0xC0000135`), the error line from `whisper-server.log`, and the
+  log file path directly in the UI.
+
+### Changed
+- Portable Windows release (`v2.0.3-amd-ja`) now bundles `whisper-server.exe` built with
+  `-DGGML_NATIVE=OFF -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON`
+  (generic x86-64 core binaries with dynamic CPU backend DLLs from baseline x64/SSE4.2
+  through Haswell/AVX2 and Zen4/AVX-512 plus `ggml-vulkan.dll`), eliminating illegal
+  instruction crashes on CPUs without AVX-512 (such as Ryzen 4000 / Zen 2).
+- Settings → Engine & GPU (`src/ui/settings_page.py`, `src/ui/theme.py`) now disables the
+  `faster-whisper` card in portable builds (where `faster-whisper` is intentionally
+  excluded) with clear guidance to use `whisper.cpp` with `Compute device = CPU`.
+
+### Fixed
+- `whisper-server.exe` built on Zen 5 (`GGML_NATIVE=ON`) crashing immediately on non-AVX-512
+  CPUs (e.g. AMD Ryzen 9 4900H / Zen 2).
+- Portable build silently reverting engine selection from `faster-whisper` back to
+  `whisper.cpp` while leaving the Settings UI out of sync.
+- `WhisperCppServer.device_info()` reporting a Vulkan GPU name when running in CPU mode.
+
 ## [2.0.2-amd-ja] - 2026-12-24
 ### Added
 - Lightweight UI internationalization (`src/ui/i18n.py`, `src/ui/locales/ja.json`) with live

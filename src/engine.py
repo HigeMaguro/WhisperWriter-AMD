@@ -156,25 +156,42 @@ class EngineManager(QObject):
         if not opts.get('model_path') and not bundled_model() and opts.get('auto_start', True):
             self._download_ggml_model(run)
         model = model_label(opts.get('model_path') or bundled_model())
-        self._emit(run, lambda m=model: EngineStatus(
-            EngineState.STARTING, t('Loading {model} on the GPU…', model=m or t('model')),
+        compute_device = (opts.get('compute_device') or 'auto').strip().lower()
+        target_label = 'CPU' if compute_device == 'cpu' else 'GPU'
+        self._emit(run, lambda m=model, d=target_label: EngineStatus(
+            EngineState.STARTING, t('Loading {model} on the {device}…', model=m or t('model'), device=d),
             kind=EngineKind.WHISPERCPP, model=m))
         server = WhisperCppServer()
         run.servers.append(server)
         ok = server.start() if opts.get('auto_start', True) else server.is_available()
         if not ok:
-            return lambda m=model: EngineStatus(
-                EngineState.ERROR, t('whisper.cpp server not running'),
-                t('Check the server binary and ggml model path in Settings → Engine & GPU.'),
-                EngineKind.WHISPERCPP, model=m)
+            err_detail = server.last_error
+            log_path = server.log_path
+            def build_err(m=model, err=err_detail, lp=log_path):
+                if err:
+                    detail = t('{error} (see {log_path})', error=err, log_path=lp)
+                else:
+                    detail = t('Check the server binary and ggml model path in Settings → Engine & GPU.')
+                return EngineStatus(
+                    EngineState.ERROR, t('whisper.cpp server not running'), detail,
+                    EngineKind.WHISPERCPP, model=m)
+            return build_err
         backend, device = server.device_info()
         host, port = server.host, server.port
+        fallback_reason = server.fallback_reason
+        mode = server.compute_device
 
         def build():
             detail = t('whisper-server at {host}:{port}', host=host, port=port)
             if device:
                 detail += f' · {device}'
-            if backend == 'CPU':
+            if fallback_reason == 'cpu_fallback':
+                detail += ' · ' + t('Vulkan GPU failed; fell back to CPU')
+            elif fallback_reason == 'no_flash_attn':
+                detail += ' · ' + t('Vulkan flash-attn disabled for compatibility')
+            elif backend == 'CPU' and mode == 'cpu':
+                detail += ' · ' + t('CPU mode')
+            elif backend == 'CPU':
                 detail += ' · ' + t('no GPU found: whisper.cpp runs on the CPU (build with -DGGML_VULKAN=ON)')
             title = ' · '.join(p for p in (t('Ready'), 'whisper.cpp', backend, model) if p)
             return EngineStatus(EngineState.READY, title, detail,

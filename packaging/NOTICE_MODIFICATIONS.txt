@@ -26,6 +26,17 @@ Summary of modifications (2026-12-24):
    to bundle UI locales, startup scripts, license notices, and Corresponding Source
    (source/) in accordance with GNU GPL v3.0 Sections 5 and 6.
 
+Additional modifications (2026-12-25, v2.0.3-amd-ja):
+6. Added whisper.cpp `compute_device` setting (auto / gpu / cpu), automatic Vulkan
+   startup fallback (Vulkan -> --no-flash-attn -> --no-gpu CPU), and detailed exit-code /
+   whisper-server.log error reporting in src/whispercpp_server.py and src/engine.py.
+7. Updated Settings -> Engine & GPU (src/ui/settings_page.py, src/ui/theme.py) to clearly
+   disable the faster-whisper card in portable builds and direct CPU users to whisper.cpp
+   Compute device = CPU.
+8. Rebuilt the bundled whisper-server.exe with portable dynamic CPU backend variants
+   (-DGGML_NATIVE=OFF -DBUILD_SHARED_LIBS=ON -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON)
+   so it runs across x86-64 CPUs with or without AVX2 / AVX-512.
+
 Corresponding Source:
 The complete modified source code for WhisperWriter-AMD is included in the
 `source/` directory of this distribution package under GNU GPL v3.0.

@@ -68,9 +68,16 @@ class WhisperCppServer:
     def __init__(self):
         self.process = None
         self._log_file = None
+        self._stopped = False
+        self._active_mode = None     # 'gpu' | 'gpu_no_fa' | 'cpu'
+        self.fallback_reason = None  # None | 'no_flash_attn' | 'cpu_fallback'
+        self.last_error = ''
         # The server's stderr is kept so the GPU it picked can be shown in the app.
         self.log_path = os.path.join(app_data_dir(), 'whisper-server.log')
         options = ConfigManager.get_config_section('model_options').get('whispercpp', {})
+        self.compute_device = (options.get('compute_device') or 'auto').strip().lower()
+        if self.compute_device not in ('auto', 'gpu', 'cpu'):
+            self.compute_device = 'auto'
         self.binary_path = options.get('binary_path') or (
             BUNDLED_SERVER if os.path.isfile(BUNDLED_SERVER) else None)
         self.model_path = options.get('model_path') or bundled_model()
@@ -115,12 +122,123 @@ class WhisperCppServer:
             return True
         return False
 
+    def _launch_attempts(self):
+        """Ordered (mode, extra_args) attempts according to `compute_device`."""
+        if self.compute_device == 'cpu':
+            return [('cpu', ['--no-gpu'])]
+        if self.compute_device == 'gpu':
+            return [('gpu', [])]
+        return [
+            ('gpu', []),
+            ('gpu_no_fa', ['--no-flash-attn']),
+            ('cpu', ['--no-gpu']),
+        ]
+
+    def _format_exit_error(self, returncode):
+        """Return a concise error summary from the exit code and whisper-server.log."""
+        code_unsigned = returncode & 0xFFFFFFFF
+        if code_unsigned == 0xC000001D:
+            hint = 'STATUS_ILLEGAL_INSTRUCTION (0xC000001D: CPU instruction mismatch)'
+        elif code_unsigned == 0xC0000135:
+            hint = 'STATUS_DLL_NOT_FOUND (0xC0000135: missing runtime DLL)'
+        elif code_unsigned == 0xC0000005:
+            hint = 'STATUS_ACCESS_VIOLATION (0xC0000005)'
+        else:
+            hint = f'exit code {returncode}'
+        tail = self._read_log_error_line()
+        return f'{hint}: {tail}' if tail else hint
+
+    def _read_log_error_line(self):
+        """Extract the most informative error line from whisper-server.log, if any."""
+        try:
+            with open(self.log_path, encoding='utf-8', errors='replace') as f:
+                lines = [ln.strip() for ln in f if ln.strip()]
+        except OSError:
+            return ''
+        for ln in reversed(lines):
+            low = ln.lower()
+            if any(k in low for k in ('error', 'failed', 'abort', 'exception', 'out of memory',
+                                      'vk::', 'vulkan', 'cannot', 'invalid')):
+                return ln[:220]
+        return lines[-1][:220] if lines else ''
+
+    def _start_attempt(self, base_cmd, env, creationflags, extra_args, wait_timeout):
+        """Run one launch attempt. Returns (ok, exited_immediately)."""
+        cmd = list(base_cmd) + list(extra_args)
+        ConfigManager.console_print(f'Starting whisper.cpp server: {" ".join(cmd)}')
+        os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
+        if self._log_file:
+            self._log_file.close()
+            self._log_file = None
+        self._log_file = open(self.log_path, 'w', encoding='utf-8', errors='replace')
+        try:
+            process = subprocess.Popen(
+                cmd, env=env, stdout=subprocess.DEVNULL, stderr=self._log_file,
+                creationflags=creationflags)
+        except OSError as e:
+            self.last_error = str(e)
+            if self._log_file:
+                self._log_file.close()
+                self._log_file = None
+            return False, False
+        self.process = process
+
+        # Wait until the port is open (loading the model takes a few seconds).
+        deadline = time.time() + wait_timeout
+        while time.time() < deadline:
+            if self._stopped or self.process is not process:
+                return False, False  # stop() was called while the model was loading
+            rc = process.poll()
+            if rc is not None:
+                self.process = None
+                if self._log_file:
+                    self._log_file.close()
+                    self._log_file = None
+                self.last_error = self._format_exit_error(rc)
+                ConfigManager.console_print(
+                    f'whisper.cpp server exited immediately ({self.last_error}).')
+                return False, True
+            if self._is_port_open():
+                ConfigManager.console_print(
+                    f'whisper.cpp server ready at {self._server_url()}.')
+                self._set_active()
+                return True, False
+            time.sleep(0.5)
+
+        self.last_error = f'timed out after {wait_timeout}s waiting for server startup'
+        ConfigManager.console_print('whisper.cpp server did not start in time; aborting.')
+        self._terminate_process()
+        return False, False
+
+    def _terminate_process(self):
+        process = self.process
+        self.process = None
+        if process is not None and process.poll() is None:
+            ConfigManager.console_print('Stopping whisper.cpp server...')
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+        if self._log_file:
+            self._log_file.close()
+            self._log_file = None
+
     def start(self, wait_timeout=120):
         """
         Start the whisper-server and wait until it is listening (= model loaded).
 
+        In `auto` mode, if Vulkan GPU startup exits immediately (e.g. older iGPU / driver
+        incompatibility or VRAM exhaustion), automatically retries with `--no-flash-attn`
+        and then `--no-gpu` (CPU mode).
+
         :return: True if the server is running, otherwise False.
         """
+        self._stopped = False
+        self._active_mode = None
+        self.fallback_reason = None
+        self.last_error = ''
+
         if self._is_port_open():
             if self._is_whisper_server():
                 # A whisper-server is already running here (e.g. started manually). Reuse it.
@@ -134,22 +252,22 @@ class WhisperCppServer:
                 f'Port {taken} is used by another program; starting whisper.cpp on port {self.port}.')
 
         if not self.binary_path or not os.path.isfile(self.binary_path):
-            ConfigManager.console_print(
-                f'whisper.cpp server not started: invalid binary_path ({self.binary_path}).')
+            self.last_error = f'invalid binary_path ({self.binary_path})'
+            ConfigManager.console_print(f'whisper.cpp server not started: {self.last_error}.')
             return False
         if not self.model_path or not os.path.isfile(self.model_path):
-            ConfigManager.console_print(
-                f'whisper.cpp server not started: invalid model_path ({self.model_path}).')
+            self.last_error = f'invalid model_path ({self.model_path})'
+            ConfigManager.console_print(f'whisper.cpp server not started: {self.last_error}.')
             return False
 
-        cmd = [
+        base_cmd = [
             self.binary_path,
             '-m', self.model_path,
             '--host', self.host,
             '--port', str(self.port),
         ]
         if self.n_threads:
-            cmd += ['-t', str(self.n_threads)]
+            base_cmd += ['-t', str(self.n_threads)]
 
         # Extend PATH so the exe finds its DLLs: its own build dir (ggml*.dll) and the
         # MinGW runtime dir. vulkan-1.dll lives in System32 and is always found.
@@ -159,37 +277,32 @@ class WhisperCppServer:
             extra_paths.append(self.lib_path)
         env['PATH'] = os.pathsep.join(extra_paths + [env.get('PATH', '')])
 
-        ConfigManager.console_print(f'Starting whisper.cpp server: {" ".join(cmd)}')
         creationflags = 0
         if os.name == 'nt':
             # Avoid a console window flashing up during the hidden (pythonw) autostart.
             creationflags = subprocess.CREATE_NO_WINDOW
-        os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
-        self._log_file = open(self.log_path, 'w', encoding='utf-8', errors='replace')
-        self.process = subprocess.Popen(
-            cmd, env=env, stdout=subprocess.DEVNULL, stderr=self._log_file,
-            creationflags=creationflags)
-        process = self.process
 
-        # Wait until the port is open (loading the model takes a few seconds).
-        deadline = time.time() + wait_timeout
-        while time.time() < deadline:
-            if self.process is not process:
-                return False  # stop() was called while the model was loading
-            if process.poll() is not None:
-                ConfigManager.console_print(
-                    f'whisper.cpp server exited immediately (exit {process.returncode}).')
-                self.process = None
+        attempts = self._launch_attempts()
+        for idx, (mode, extra_args) in enumerate(attempts):
+            if self._stopped:
                 return False
-            if self._is_port_open():
+            if idx > 0:
                 ConfigManager.console_print(
-                    f'whisper.cpp server ready at {self._server_url()}.')
-                self._set_active()
+                    f'Retrying whisper.cpp server in fallback mode: {mode} ({extra_args}).')
+            ok, exited_immediately = self._start_attempt(
+                base_cmd, env, creationflags, extra_args, wait_timeout)
+            if ok:
+                self._active_mode = mode
+                if self.compute_device == 'auto':
+                    if mode == 'gpu_no_fa':
+                        self.fallback_reason = 'no_flash_attn'
+                    elif mode == 'cpu':
+                        self.fallback_reason = 'cpu_fallback'
+                self.last_error = ''
                 return True
-            time.sleep(0.5)
+            if not exited_immediately or self._stopped:
+                return False
 
-        ConfigManager.console_print('whisper.cpp server did not start in time; aborting.')
-        self.stop()
         return False
 
     def device_info(self):
@@ -198,29 +311,24 @@ class WhisperCppServer:
         8060S Graphics') or ('CPU', None). (None, None) when unknown, e.g. for a server that
         was already running when the app started.
         """
+        if self._active_mode == 'cpu':
+            return 'CPU', None
         try:
             with open(self.log_path, encoding='utf-8', errors='replace') as f:
                 log = f.read()
         except OSError:
             return None, None
-        backend = _BACKEND.search(log)
+        backend_m = _BACKEND.search(log)
+        backend = backend_m.group(1) if backend_m else None
+        if backend and backend.upper() == 'CPU':
+            return 'CPU', None
         device = _VULKAN_DEVICE.search(log)
-        return (backend.group(1) if backend else None), (device.group(1).strip() if device else None)
+        return backend, (device.group(1).strip() if device else None)
 
     def stop(self):
         """Stop the server process (if it was started by this app)."""
+        self._stopped = True
         global _active_url
         if _active_url == self._server_url():
             _active_url = None
-        process = self.process
-        self.process = None
-        if process is not None and process.poll() is None:
-            ConfigManager.console_print('Stopping whisper.cpp server...')
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-        if self._log_file:
-            self._log_file.close()
-            self._log_file = None
+        self._terminate_process()

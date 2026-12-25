@@ -8,7 +8,7 @@
 # (or -MinGWBin). The ggml model is not bundled by default (1.6 GB); the app downloads it
 # on first start.
 param(
-    [string]$Version = '2.0.2-amd-ja',
+    [string]$Version = '2.0.3-amd-ja',
     [Parameter(Mandatory = $true)][string]$WhisperServer,
     [string]$MinGWBin = '',
     [switch]$SkipSource

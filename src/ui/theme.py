@@ -220,6 +220,8 @@ QPushButton[role="engine"], QPushButton[role="swatch"] {{ background: {BG};
 QPushButton[role="engine"] {{ min-height: 64px; }}
 QPushButton[role="engine"]:checked, QPushButton[role="swatch"]:checked {{
     border: 2px solid {ACCENT}; background: {ACCENT_SOFT}; }}
+QPushButton[role="engine"]:disabled {{
+    background: {SURFACE}; border: 1px dashed {BORDER}; color: {FAINT}; }}
 QToolButton {{ background: transparent; border: 0; border-radius: 6px; padding: 4px; }}
 QToolButton:hover {{ background: {HOVER}; }}
 QToolButton[role="pill-stop"] {{ background: {HOVER}; border-radius: 16px;

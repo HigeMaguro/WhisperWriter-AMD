@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QButtonGroup, QComboBox, QFileDialog, QFrame, QLa
 
 import audio_devices
 import claude_integration
+import model_setup
 from engine import EngineState
 from llamacpp_server import SERVER_KEYS as LLM_SERVER_KEYS
 from sessions import default_db_path
@@ -30,6 +31,7 @@ LABELS = {
     'compute_type': 'Compute type', 'condition_on_previous_text': 'Condition on previous text',
     'vad_filter': 'VAD filter', 'model_path': 'Model file', 'binary_path': 'Server binary',
     'lib_path': 'Extra DLL folder', 'host': 'Host', 'port': 'Port', 'n_threads': 'CPU threads',
+    'compute_device': 'Compute device',
     'auto_start': 'Start server automatically', 'activation_key': 'Dictate hotkey',
     'activation_key_no_enter': 'Dictate without Enter', 'input_backend': 'Input backend',
     'recording_mode': 'Recording mode', 'sound_device': 'Microphone', 'sample_rate': 'Sample rate',
@@ -61,6 +63,7 @@ SECTIONS = [
      'Pick where Whisper runs. AMD (and Intel) GPUs use whisper.cpp over Vulkan; NVIDIA can use either engine.',
      [(MODEL, 'common', 'language'), (MODEL, 'common', 'temperature'),
       ('#whispercpp', 'whisper.cpp server'),
+      (MODEL, 'whispercpp', 'compute_device'),
       (MODEL, 'whispercpp', 'binary_path'), (MODEL, 'whispercpp', 'model_path'),
       (MODEL, 'whispercpp', 'lib_path'), (MODEL, 'whispercpp', 'auto_start'),
       (MODEL, 'whispercpp', 'host'), (MODEL, 'whispercpp', 'port'), (MODEL, 'whispercpp', 'n_threads'),
@@ -271,27 +274,37 @@ class SettingsPage(QWidget):
         self.section_widgets[key] = wrap
         self.body_lay.addWidget(wrap)
 
+    @staticmethod
+    def _faster_whisper_supported():
+        return model_setup.faster_whisper_available() or model_setup.can_install_packages()
+
     def _build_engine_picker(self):
         w = QWidget()
         lay = hbox(spacing=12, parent=w)
         self.engine_group = QButtonGroup(self)
-        for kind, title, desc in [
-            (EngineKind.WHISPERCPP, t('whisper.cpp · Vulkan'),
-             t('GPU on AMD, Intel and NVIDIA. Model stays loaded. Recommended for AMD.')),
-            (EngineKind.FASTER_WHISPER, t('faster-whisper'),
-             t('CPU (or CUDA on NVIDIA). Works out of the box, no extra build needed.')),
+        fw_supported = self._faster_whisper_supported()
+        fw_desc = (
+            t('CPU (or CUDA on NVIDIA). Works out of the box, no extra build needed.')
+            if fw_supported else
+            t('Not included in the portable build. For CPU execution, set whisper.cpp Compute device to CPU (or run from source).')
+        )
+        for kind, title, desc, enabled in [
+            (EngineKind.WHISPERCPP, t('whisper.cpp · Vulkan / CPU'),
+             t('GPU on AMD, Intel and NVIDIA, with automatic or manual CPU mode. Recommended.'), True),
+            (EngineKind.FASTER_WHISPER, t('faster-whisper'), fw_desc, fw_supported),
         ]:
             b = QPushButton()
             b.setProperty('role', 'engine')
             bl = vbox((14, 12, 14, 12), 4, b)
-            title_lbl = theme.label(title, 'h2')
+            title_lbl = theme.label(title, 'h2' if enabled else 'muted')
             desc_lbl = theme.label(desc, 'faint', wrap=True)
             for lbl in (title_lbl, desc_lbl):
                 lbl.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
                 bl.addWidget(lbl)
             b.setMinimumHeight(80)
             b.setCheckable(True)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setEnabled(enabled)
+            b.setCursor(Qt.CursorShape.PointingHandCursor if enabled else Qt.CursorShape.ForbiddenCursor)
             b.setAccessibleName(title)
             b.clicked.connect(lambda _=False, k=kind: self._on_engine_picked(k))
             self.engine_group.addButton(b)
@@ -473,6 +486,8 @@ class SettingsPage(QWidget):
             engine = EngineKind(ConfigManager.get_config_value(MODEL, 'engine'))
         except ValueError:
             engine = EngineKind.FASTER_WHISPER
+        if engine is EngineKind.FASTER_WHISPER and not self._faster_whisper_supported():
+            engine = EngineKind.WHISPERCPP
         self._apply_engine(engine)
         self._loading = False
         self._set_dirty(False)

@@ -114,14 +114,19 @@ winget install -e --id BrechtSanders.WinLibs.POSIX.UCRT
 ```
 ※ インストール完了後、**PowerShell を開き直して** `PATH` と `VULKAN_SDK` を反映させる。
 
-### 2. `whisper.cpp v1.9.5` を Vulkan 有効でビルド
+### 2. `whisper.cpp v1.9.5` を Vulkan 有効・ポータブル汎用 CPU 対応でビルド
 ```powershell
 git clone --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp C:\tools\whisper.cpp
 cd C:\tools\whisper.cpp
-cmake -B build -G "MinGW Makefiles" -DGGML_VULKAN=ON -DCMAKE_BUILD_TYPE=Release -DWHISPER_SDL2=OFF
-cmake --build build -j --target whisper-server
+# 別 PC 配布用は必ず -DGGML_NATIVE=OFF と動的バックエンドを指定する
+# （GGML_NATIVE=ON のままだと Zen 5 ビルド時に AVX-512 命令が混入し、Zen 2 等の別 PC で即終了する）
+cmake -B build-portable -G "MinGW Makefiles" `
+  -DGGML_VULKAN=ON -DGGML_NATIVE=OFF -DBUILD_SHARED_LIBS=ON `
+  -DGGML_BACKEND_DL=ON -DGGML_CPU_ALL_VARIANTS=ON `
+  -DCMAKE_BUILD_TYPE=Release -DWHISPER_SDL2=OFF
+cmake --build build-portable -j --target whisper-server
 ```
-- 生成バイナリ: `C:\tools\whisper.cpp\build\bin\whisper-server.exe`（約 50.8 MB、`vulkan-1.dll` リンク済み）
+- 生成バイナリ: `C:\tools\whisper.cpp\build-portable\bin\whisper-server.exe`＋`ggml-vulkan.dll`＋`ggml-cpu-*.dll`（`x64` / `sse42` / `haswell` / `zen4` 等を実行時 CPUID で自動選択）
 
 ### 3. ggml モデルのダウンロード（PowerShell では必ず `curl.exe` を使用）
 ```powershell
